@@ -1,0 +1,25 @@
+[2026-12-03T15:20:03.815] [INFO] default - Request URL: http://localhost:8080/realms/reeve-master/protocol/openid-connect/token
+[2026-12-03T15:20:03.816] [INFO] default - Response status: 200
+[2026-12-03T15:20:03.837] [INFO] default - Request URL: http://localhost:9000/api/v1/transaction-types
+[2026-12-03T15:20:03.839] [INFO] default - Response status: 200
+[2026-12-03T15:20:03.868] [INFO] default - Request URL: http://localhost:9000/api/v1/organisations/75f95560c1d883ee7628993da5adf725a5d97a13929fd4f477be0faf5020ca94/event-codes
+[2026-12-03T15:20:03.869] [INFO] default - Response status: 200
+[2026-12-03T15:20:03.926] [INFO] default - Request URL: http://localhost:9000/api/v1/organisations/75f95560c1d883ee7628993da5adf725a5d97a13929fd4f477be0faf5020ca94/chart-of-accounts
+[2026-12-03T15:20:03.927] [INFO] default - Response status: 200
+[2026-12-03T15:20:04.129] [INFO] default - Request URL: http://localhost:9000/api/v1/extraction/validation
+[2026-12-03T15:20:04.129] [INFO] default - Response status: 200
+[2026-12-03T15:20:04.172] [INFO] default - Request URL: http://localhost:9000/api/v1/extraction
+[2026-12-03T15:20:04.173] [INFO] default - Response status: 202
+✓ File successfully deleted
+[2026-12-03T15:20:04.216] [INFO] default - Request URL: http://localhost:9000/api/v1/batches
+[2026-12-03T15:20:04.216] [INFO] default - Response status: 200
+[2026-12-03T15:20:04.294] [INFO] default - Request URL: http://localhost:9000/api/v1/batches/TEST_Invalid_88116d14723a4ab4a67636a7d6463d84f0c6f7adf61aba32c04
+[2026-12-03T15:20:04.295] [INFO] default - Response status: 200
+[2026-12-03T15:20:05.323] [INFO] default - Request URL: http://localhost:9000/api/v1/batches
+[2026-12-03T15:20:05.323] [INFO] default - Response status: 200
+[2026-12-03T15:20:07.354] [INFO] default - Request URL: http://localhost:9000/api/v1/batches
+[2026-12-03T15:20:07.354] [INFO] default - Response status: 200
+[2026-12-03T15:20:17.374] [INFO] default - Request URL: http://localhost:9000/api/v1/batches
+[2026-12-03T15:20:17.375] [INFO] default - Response status: 200
+[2026-12-03T15:20:17.407] [INFO] default - Request URL: http://localhost:9000/api/v1/batches/2bdf87b1927174638d11d2a1da54f5e8e0481c549c322e2a445d043f13e955bf
+[2026-12-03T15:20:17.407] [INFO] default - Response status: 200
