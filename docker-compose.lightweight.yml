@@ -180,13 +180,12 @@ services:
       LOB_BLOCKCHAIN_PUBLISHER_IPFS_BLOCKFROST_ENABLED: ${LOB_BLOCKCHAIN_PUBLISHER_IPFS_BLOCKFROST_ENABLED:-false}
       LOB_BLOCKCHAIN_PUBLISHER_IPFS_BLOCKFROST_PROJECT_ID: ${LOB_BLOCKCHAIN_PUBLISHER_IPFS_BLOCKFROST_PROJECT_ID:-DUMMY_KEY}
       # --- security / web ---
-      SERVER_USEFORWARDHEADERS: true
       SERVER_FORWARDHEADERSSTRATEGY: framework
       OAUTH2_REDIRECT_URL: ${API_URL:-http://localhost:9000}/swagger-ui/oauth2-redirect.html
     working_dir: /app
     entrypoint: ${ENTRYPOINT:-java -jar /app.jar}
     healthcheck:
-      test: ["CMD-SHELL", "bash -c 'echo > /dev/tcp/localhost/9000'"]
+      test: ["CMD", "java", "-jar", "/healthcheck.jar", "9000"]
       interval: 30s
       timeout: 10s
       retries: 8

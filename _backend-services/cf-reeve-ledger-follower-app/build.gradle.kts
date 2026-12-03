@@ -1,9 +1,9 @@
 plugins {
     java
-    id("org.springframework.boot") version "3.3.0"
-    id("io.spring.dependency-management") version "1.1.6"
-    id("org.graalvm.buildtools.native") version "0.9.26"
-    id("com.github.ben-manes.versions") version "0.48.0"
+    id("org.springframework.boot") version "3.5.8"
+    id("io.spring.dependency-management") version "1.1.7"
+    id("org.graalvm.buildtools.native") version "0.10.6"
+    id("io.github.ben-manes.versions") version "0.67.0"
     jacoco
 }
 
@@ -43,6 +43,7 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-web")
 
     testImplementation("org.springframework.boot:spring-boot-starter-test")
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 
     runtimeOnly("org.springframework.boot:spring-boot-properties-migrator")
 
@@ -104,7 +105,7 @@ tasks.jacocoTestReport {
 
 val healthcheckMainClass = "org.cardano.foundation.lob.health.Healthcheck"
 
-val healthcheckJar by tasks.registering(Jar::class) {
+val healthcheckJar = tasks.register<Jar>("healthcheckJar") {
     dependsOn(tasks.named("classes"))
     archiveBaseName.set("healthcheck")
     archiveVersion.set("")

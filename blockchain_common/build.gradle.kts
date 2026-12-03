@@ -1,6 +1,6 @@
-val signifyVersion: String by project
-val ipfsHttpClientVersion: String by project
-val archunitVersion: String by project
+val signifyVersion = project.property("signifyVersion") as String
+val ipfsHttpClientVersion = project.property("ipfsHttpClientVersion") as String
+val archunitVersion = project.property("archunitVersion") as String
 
 dependencies {
     // Cip170MetadataFactory derives the label-170 digest via signify's CESR Diger.

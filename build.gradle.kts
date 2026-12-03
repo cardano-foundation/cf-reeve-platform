@@ -5,14 +5,14 @@ import org.jreleaser.model.Signing.Mode
 
 plugins {
     java
-    id("io.spring.dependency-management") version "1.1.5"
-    id("com.github.ben-manes.versions") version "0.51.0"
-    id("info.solidsoft.pitest") version "1.15.0"
-    id("com.diffplug.spotless") version "6.19.0"
+    id("io.spring.dependency-management") version "1.1.7"
+    id("io.github.ben-manes.versions") version "0.67.0"
+    id("info.solidsoft.pitest") version "1.19.0"
+    id("com.diffplug.spotless") version "8.12.0"
     id("maven-publish")
     id("jacoco")
-    id("org.sonarqube") version "6.1.0.5360"
-    id("org.cyclonedx.bom") version "2.2.0"
+    id("org.sonarqube") version "7.6.0.18749"
+    id("org.cyclonedx.bom") version "3.6.1"
     id("org.jreleaser") version "1.19.0"
 }
 
@@ -43,10 +43,6 @@ allprojects {
     repositories {
         mavenLocal()
         mavenCentral()
-        maven {
-            name = "local"
-            url = uri("file://${project.layout.buildDirectory}/repo")
-        }
         maven { url = uri("https://jitpack.io") }
     }
 
@@ -62,7 +58,7 @@ subprojects {
     apply(plugin = "java")
     apply(plugin = "java-library")
     apply(plugin = "io.spring.dependency-management")
-    apply(plugin = "com.github.ben-manes.versions")
+    apply(plugin = "io.github.ben-manes.versions")
     apply(plugin = "info.solidsoft.pitest")
     apply(plugin = "com.diffplug.spotless")
     if (isPublishedLibrary) {
@@ -105,6 +101,8 @@ subprojects {
     extra["jMoleculesVersion"] = "2023.1.0"
     extra["flyway.version"] = "10.20.1"
     extra["testcontainers.version"] = "1.21.4"
+    extra["junitVersion"] = "5.13.1"
+    extra["junitPlatformVersion"] = "1.13.1"
 
     dependencies {
         implementation("org.springframework.data:spring-data-envers")
@@ -124,6 +122,8 @@ subprojects {
         implementation("org.springframework.boot:spring-boot-starter-actuator")
         implementation("org.springframework.boot:spring-boot-starter-cache")
 
+        testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+
         testImplementation("org.springframework.boot:spring-boot-starter-test")
         testImplementation("org.springframework.boot:spring-boot-testcontainers")
 
@@ -136,7 +136,7 @@ subprojects {
 
         implementation("org.scribe:scribe:1.3.7") // needed for OAuth 1.0 for NetSuite Module
 
-        implementation("javax.xml.bind", "jaxb-api", "2.3.0")
+        implementation("javax.xml.bind:jaxb-api:2.3.0")
         implementation("org.glassfish.jaxb:jaxb-runtime:2.3.2") // needed for OAuth 1.0 for NetSuite Module
 
         implementation("com.networknt:json-schema-validator:1.5.1")
@@ -161,7 +161,7 @@ subprojects {
         testAnnotationProcessor("org.projectlombok:lombok:1.18.32")
         testImplementation("io.rest-assured:rest-assured:5.5.0")
         testImplementation("org.wiremock:wiremock-standalone:3.6.0")
-        testImplementation("net.jqwik:jqwik:1.9.0") // Jqwik for property-based testing
+        testImplementation("net.jqwik:jqwik:1.9.3") // Jqwik for property-based testing
         testImplementation("org.assertj:assertj-core:3.26.0")
         testImplementation("org.pitest:pitest-junit5-plugin:1.2.1")
     }
@@ -171,6 +171,19 @@ subprojects {
             mavenBom("org.springframework.boot:spring-boot-dependencies:${property("springBootVersion")}")
             mavenBom("org.springframework.cloud:spring-cloud-dependencies:${property("springCloudVersion")}")
             mavenBom("org.jmolecules:jmolecules-bom:${property("jMoleculesVersion")}")
+            mavenBom("org.junit:junit-bom:${property("junitVersion")}")
+        }
+        dependencies {
+            dependency("org.junit.jupiter:junit-jupiter:${property("junitVersion")}")
+            dependency("org.junit.jupiter:junit-jupiter-api:${property("junitVersion")}")
+            dependency("org.junit.jupiter:junit-jupiter-engine:${property("junitVersion")}")
+            dependency("org.junit.jupiter:junit-jupiter-migrationsupport:${property("junitVersion")}")
+            dependency("org.junit.jupiter:junit-jupiter-params:${property("junitVersion")}")
+            dependency("org.junit.platform:junit-platform-commons:${property("junitPlatformVersion")}")
+            dependency("org.junit.platform:junit-platform-engine:${property("junitPlatformVersion")}")
+            dependency("org.junit.platform:junit-platform-launcher:${property("junitPlatformVersion")}")
+            dependency("org.junit.platform:junit-platform-reporting:${property("junitPlatformVersion")}")
+            dependency("org.junit.vintage:junit-vintage-engine:${property("junitVersion")}")
         }
     }
 
@@ -247,7 +260,7 @@ subprojects {
             trimTrailingWhitespace()
 
             // Set indentation: 2 spaces per tab
-            indentWithSpaces(2)
+            leadingTabsToSpaces(2)
 
             // Ensure files end with a newline
             endWithNewline()
@@ -305,10 +318,6 @@ subprojects {
                     name = "build"
                     url = uri(File(rootProject.projectDir.path, "build/staging-deploy"))
                 }
-                maven {
-                    name = "localM2"
-                    url = uri("${System.getProperty("user.home")}/.m2/repository")
-                }
                 if (!System.getenv("GITLAB_MAVEN_REGISTRY_URL").isNullOrBlank()) {
                     maven {
                         name = "gitlabPrivate"
@@ -318,7 +327,7 @@ subprojects {
                             value = System.getenv("GITLAB_MAVEN_REGISTRY_PASS") ?: ""
                         }
                         authentication {
-                            val header by registering(HttpHeaderAuthentication::class)
+                            create("header", HttpHeaderAuthentication::class)
                         }
                     }
                 }
