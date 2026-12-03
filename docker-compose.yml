@@ -206,7 +206,6 @@ services:
       LOB_SECURITY_CLAMAV_ENABLED: true
       LOB_SECURITY_CLAMAV_HOST: clamav
       LOB_SECURITY_CLAMAV_PORT: 3310
-      SERVER_USEFORWARDHEADERS: true
       SERVER_FORWARDHEADERSSTRATEGY: framework
       OAUTH2_REDIRECT_URL: ${API_URL:-http://localhost:9000}/swagger-ui/oauth2-redirect.html
     working_dir: /app
