@@ -1,4 +1,4 @@
-val archunitVersion: String by project
+val archunitVersion = project.property("archunitVersion") as String
 
 dependencies {
     implementation("org.springframework.boot:spring-boot-starter-security")

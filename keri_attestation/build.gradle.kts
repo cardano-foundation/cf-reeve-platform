@@ -1,4 +1,4 @@
-val signifyVersion: String by project
+val signifyVersion = project.property("signifyVersion") as String
 
 dependencies {
     // @PreAuthorize on KeriAttestationController — same reason document_vault carries this
