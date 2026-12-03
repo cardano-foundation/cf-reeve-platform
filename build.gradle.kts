@@ -101,6 +101,8 @@ subprojects {
     extra["jMoleculesVersion"] = "2023.1.0"
     extra["flyway.version"] = "10.20.1"
     extra["testcontainers.version"] = "1.21.4"
+    extra["junitVersion"] = "5.13.1"
+    extra["junitPlatformVersion"] = "1.13.1"
 
     dependencies {
         implementation("org.springframework.data:spring-data-envers")
@@ -121,6 +123,7 @@ subprojects {
         implementation("org.springframework.boot:spring-boot-starter-cache")
 
         testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+
         testImplementation("org.springframework.boot:spring-boot-starter-test")
         testImplementation("org.springframework.boot:spring-boot-testcontainers")
 
@@ -168,7 +171,19 @@ subprojects {
             mavenBom("org.springframework.boot:spring-boot-dependencies:${property("springBootVersion")}")
             mavenBom("org.springframework.cloud:spring-cloud-dependencies:${property("springCloudVersion")}")
             mavenBom("org.jmolecules:jmolecules-bom:${property("jMoleculesVersion")}")
-            mavenBom("org.junit:junit-bom:5.13.1")
+            mavenBom("org.junit:junit-bom:${property("junitVersion")}")
+        }
+        dependencies {
+            dependency("org.junit.jupiter:junit-jupiter:${property("junitVersion")}")
+            dependency("org.junit.jupiter:junit-jupiter-api:${property("junitVersion")}")
+            dependency("org.junit.jupiter:junit-jupiter-engine:${property("junitVersion")}")
+            dependency("org.junit.jupiter:junit-jupiter-migrationsupport:${property("junitVersion")}")
+            dependency("org.junit.jupiter:junit-jupiter-params:${property("junitVersion")}")
+            dependency("org.junit.platform:junit-platform-commons:${property("junitPlatformVersion")}")
+            dependency("org.junit.platform:junit-platform-engine:${property("junitPlatformVersion")}")
+            dependency("org.junit.platform:junit-platform-launcher:${property("junitPlatformVersion")}")
+            dependency("org.junit.platform:junit-platform-reporting:${property("junitPlatformVersion")}")
+            dependency("org.junit.vintage:junit-vintage-engine:${property("junitVersion")}")
         }
     }
 
