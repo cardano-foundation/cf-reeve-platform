@@ -46,7 +46,7 @@ if (!isKafkaEnabled) {
 
 val healthcheckMainClass = "org.cardanofoundation.lob.app.healthcheck.Healthcheck"
 
-val healthcheckJar by tasks.registering(Jar::class) {
+val healthcheckJar = tasks.register<Jar>("healthcheckJar") {
     dependsOn(tasks.named("classes"))
     archiveBaseName.set("healthcheck")
     archiveVersion.set("")

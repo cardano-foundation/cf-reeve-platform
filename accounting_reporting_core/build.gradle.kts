@@ -1,4 +1,4 @@
-val openCsvVersion: String by project
+val openCsvVersion = project.property("openCsvVersion") as String
 
 dependencies {
     implementation("org.jmolecules:jmolecules-events")

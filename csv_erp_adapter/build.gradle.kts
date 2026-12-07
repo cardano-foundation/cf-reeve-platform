@@ -1,5 +1,5 @@
-val jsonWebTokenVersion: String by project
-val openCsvVersion: String by project
+val jsonWebTokenVersion = project.property("jsonWebTokenVersion") as String
+val openCsvVersion = project.property("openCsvVersion") as String
 
 dependencies {
     implementation("org.springframework.boot:spring-boot-starter-web")
