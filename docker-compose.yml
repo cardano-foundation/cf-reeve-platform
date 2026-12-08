@@ -397,6 +397,12 @@ services:
       - "${YACI_DEVNET_EXPOSED_PORT:-3001}:3001"
       - "8081:8080"
     entrypoint: [ "/app/yaci-cli", "create-node", "--start" ]
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/actuator/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 10
+      start_period: 120s
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.yaci-bf-http.entrypoints=web"
