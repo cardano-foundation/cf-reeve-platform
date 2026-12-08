@@ -357,6 +357,9 @@ services:
     restart: unless-stopped
     build:
       context: _backend-services/cf-reeve-ledger-follower-app
+    depends_on:
+      yaci-cli:
+        condition: service_healthy
     networks:
       - lob
     ports:
