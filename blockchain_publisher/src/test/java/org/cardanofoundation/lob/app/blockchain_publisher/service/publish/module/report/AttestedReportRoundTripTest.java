@@ -306,7 +306,7 @@ class AttestedReportRoundTripTest {
     }
 
     @Test
-    void plainReport_stillValidatesAgainstTheWidenedSchema() throws Exception {
+    void plainReport_stillValidatesAgainstTheWidenedSchema() {
         JsonSchemaMetadataChecker checker = new JsonSchemaMetadataChecker(new ObjectMapper());
         checker.setMetadataSchemaResource(new ClassPathResource("api3_lob_blockchain_transaction_metadata_schema.json"));
         checker.setEnableChecker(true);

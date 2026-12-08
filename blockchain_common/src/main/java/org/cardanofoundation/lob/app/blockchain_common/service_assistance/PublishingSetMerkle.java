@@ -4,6 +4,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
+import org.springframework.lang.Nullable;
+
 import id.veridian.signify.cesr.Diger;
 import id.veridian.signify.cesr.args.RawArgs;
 import id.veridian.signify.cesr.util.CoreUtil;
@@ -129,7 +131,7 @@ public final class PublishingSetMerkle {
         return next;
     }
 
-    private static void requireLeaves(List<String> leafDigests) {
+    private static void requireLeaves(@Nullable List<String> leafDigests) {
         if (leafDigests == null || leafDigests.isEmpty()) {
             throw new IllegalArgumentException("a publishing set has at least one batch");
         }

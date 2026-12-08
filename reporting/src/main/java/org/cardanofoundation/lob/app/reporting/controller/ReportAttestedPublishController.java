@@ -48,7 +48,7 @@ public class ReportAttestedPublishController {
     @Operation(summary = "Prepare: lock the report, freeze its on-chain metadata and return the root to sign")
     @PostMapping(value = "/prepare", produces = APPLICATION_JSON_VALUE, consumes = APPLICATION_JSON_VALUE)
     @PreAuthorize("@permissions.can(#request?.organisationId, 'reports', 'attest')")
-    public ResponseEntity<?> prepare(@Valid @RequestBody ReportIdRequest request) {
+    public ResponseEntity<Object> prepare(@Valid @RequestBody ReportIdRequest request) {
         log.debug("POST attested-publish/prepare - Org: {}, Report: {}", request.getOrganisationId(), request.getReportId());
 
         return respond(attestedPublishService.prepare(request.getOrganisationId(), request.getReportId()), HttpStatus.CREATED);
@@ -57,7 +57,7 @@ public class ReportAttestedPublishController {
     @Operation(summary = "Get a publishing set")
     @GetMapping(value = "/{publishingSetId}", produces = APPLICATION_JSON_VALUE)
     @PreAuthorize("@permissions.can(#organisationId, 'reports', 'attest')")
-    public ResponseEntity<?> get(@PathVariable String publishingSetId,
+    public ResponseEntity<Object> get(@PathVariable String publishingSetId,
                                  @RequestParam("organisationId") String organisationId) {
         return respond(attestedPublishService.get(organisationId, publishingSetId), HttpStatus.OK);
     }
@@ -65,14 +65,14 @@ public class ReportAttestedPublishController {
     @Operation(summary = "Cancel before signing: the report is unlocked, unchanged")
     @PostMapping(value = "/release", produces = APPLICATION_JSON_VALUE, consumes = APPLICATION_JSON_VALUE)
     @PreAuthorize("@permissions.can(#request?.organisationId, 'reports', 'attest')")
-    public ResponseEntity<?> release(@Valid @RequestBody PublishingSetRequest request) {
+    public ResponseEntity<Object> release(@Valid @RequestBody PublishingSetRequest request) {
         return respond(attestedPublishService.release(request.getOrganisationId(), request.getPublishingSetId()), HttpStatus.OK);
     }
 
     @Operation(summary = "Publish the report with the attestation of its signed publishing set")
     @PostMapping(value = "/publish", produces = APPLICATION_JSON_VALUE, consumes = APPLICATION_JSON_VALUE)
     @PreAuthorize("@permissions.can(#request?.organisationId, 'reports', 'attest')")
-    public ResponseEntity<?> publish(@Valid @RequestBody AttestedPublishReportRequest request) {
+    public ResponseEntity<Object> publish(@Valid @RequestBody AttestedPublishReportRequest request) {
         log.debug("POST attested-publish/publish - Org: {}, Report: {}, Set: {}", request.getOrganisationId(),
                 request.getReportId(), request.getPublishingSetId());
 
@@ -80,7 +80,7 @@ public class ReportAttestedPublishController {
                 request.getPublishingSetId(), request.getAttestationCeremonyId()), HttpStatus.CREATED);
     }
 
-    private static ResponseEntity<?> respond(Either<ProblemDetail, ?> result, HttpStatus success) {
+    private static ResponseEntity<Object> respond(Either<ProblemDetail, ?> result, HttpStatus success) {
         if (result.isLeft()) {
             return ResponseEntity.status(result.getLeft().getStatus()).body(result.getLeft());
         }

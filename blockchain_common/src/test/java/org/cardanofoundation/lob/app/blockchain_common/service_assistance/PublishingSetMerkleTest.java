@@ -109,11 +109,13 @@ class PublishingSetMerkleTest {
         List<String> leaves = leaves(4);
         List<String> path = PublishingSetMerkle.path(leaves, 0);
 
-        assertThatThrownBy(() -> PublishingSetMerkle.rootFromPath(leaves.get(0), 0, 4, path.subList(0, 1)))
+        String leaf = leaves.get(0);
+        List<String> shorter = path.subList(0, 1);
+        assertThatThrownBy(() -> PublishingSetMerkle.rootFromPath(leaf, 0, 4, shorter))
                 .isInstanceOf(IllegalArgumentException.class);
         List<String> longer = new ArrayList<>(path);
         longer.add(leaves.get(3));
-        assertThatThrownBy(() -> PublishingSetMerkle.rootFromPath(leaves.get(0), 0, 4, longer))
+        assertThatThrownBy(() -> PublishingSetMerkle.rootFromPath(leaf, 0, 4, longer))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 

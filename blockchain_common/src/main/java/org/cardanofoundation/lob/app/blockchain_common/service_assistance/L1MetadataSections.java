@@ -4,6 +4,8 @@ import java.math.BigInteger;
 import java.time.Instant;
 import java.time.format.DateTimeFormatter;
 
+import org.springframework.lang.Nullable;
+
 import com.bloxbean.cardano.client.metadata.MetadataBuilder;
 import com.bloxbean.cardano.client.metadata.MetadataMap;
 
@@ -24,6 +26,8 @@ import com.bloxbean.cardano.client.metadata.MetadataMap;
  */
 public final class L1MetadataSections {
 
+    private static final String VERSION = "version";
+
     private L1MetadataSections() {
     }
 
@@ -38,7 +42,7 @@ public final class L1MetadataSections {
 
         metadataMap.put("creation_slot", BigInteger.valueOf(creationSlot));
         metadataMap.put("timestamp", DateTimeFormatter.ISO_INSTANT.format(timestamp));
-        metadataMap.put("version", version);
+        metadataMap.put(VERSION, version);
 
         return metadataMap;
     }
@@ -63,7 +67,7 @@ public final class L1MetadataSections {
     public static MetadataMap attestableMetadataSection(String version) {
         MetadataMap metadataMap = MetadataBuilder.createMap();
 
-        metadataMap.put("version", version);
+        metadataMap.put(VERSION, version);
 
         return metadataMap;
     }
@@ -81,10 +85,10 @@ public final class L1MetadataSections {
      * @param lei the organisation's LEI; omitted while organisations have no LEI (LOB-2457-BE-signer-validation)
      */
     public static MetadataMap attestedSetMetadataSection(String version, String module, Instant submittedAt,
-                                                         String setId, String lei) {
+                                                         String setId, @Nullable String lei) {
         MetadataMap metadataMap = MetadataBuilder.createMap();
 
-        metadataMap.put("version", version);
+        metadataMap.put(VERSION, version);
         metadataMap.put("module", module);
         metadataMap.put("submitted_at", DateTimeFormatter.ISO_INSTANT.format(submittedAt));
         metadataMap.put("set_id", setId);

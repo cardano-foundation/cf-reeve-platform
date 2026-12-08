@@ -94,8 +94,7 @@ public class PublishingSetService implements PublishingSetApi {
                                                                 List<String> recordIds, String userId) {
         PublishingSetModule publishingModule = modules.get(module);
         if (publishingModule == null) {
-            return Either.left(PublishingSetProblems.unprocessable(PublishingSetProblems.PUBLISHING_SET_MODULE_UNKNOWN,
-                    "No publishing-set module %s in this deployment.".formatted(module)));
+            return Either.left(unknownModule(module));
         }
         List<String> sortedIds = recordIds == null ? List.of() : recordIds.stream().distinct().sorted().toList();
         if (sortedIds.isEmpty()) {
@@ -193,7 +192,7 @@ public class PublishingSetService implements PublishingSetApi {
     public Either<ProblemDetail, PreparedPublishingSet> get(String organisationId, String setId) {
         return setRepository.findByIdAndOrganisationId(setId, organisationId)
                 .<Either<ProblemDetail, PreparedPublishingSet>>map(set -> Either.right(toView(set)))
-                .orElseGet(() -> Either.left(PublishingSetProblems.notFound("No publishing set %s.".formatted(setId))));
+                .orElseGet(() -> Either.left(setNotFound(setId)));
     }
 
     @Override
@@ -201,7 +200,7 @@ public class PublishingSetService implements PublishingSetApi {
         Optional<PublishingSetEntity> found = setRepository.findByIdForUpdate(setId)
                 .filter(s -> s.getOrganisationId().equals(organisationId));
         if (found.isEmpty()) {
-            return Either.left(PublishingSetProblems.notFound("No publishing set %s.".formatted(setId)));
+            return Either.left(setNotFound(setId));
         }
         PublishingSetEntity set = found.get();
         if (set.getState() == PublishingSetState.RELEASED) {
@@ -239,7 +238,7 @@ public class PublishingSetService implements PublishingSetApi {
         Optional<PublishingSetEntity> found = setRepository.findByIdForUpdate(setId)
                 .filter(s -> s.getOrganisationId().equals(organisationId));
         if (found.isEmpty()) {
-            return Either.left(PublishingSetProblems.notFound("No publishing set %s.".formatted(setId)));
+            return Either.left(setNotFound(setId));
         }
         PublishingSetEntity set = found.get();
         Optional<ProblemDetail> notSignable = checkSignable(set, userId);
@@ -253,8 +252,7 @@ public class PublishingSetService implements PublishingSetApi {
         }
         PublishingSetModule publishingModule = modules.get(module);
         if (publishingModule == null) {
-            return Either.left(PublishingSetProblems.unprocessable(PublishingSetProblems.PUBLISHING_SET_MODULE_UNKNOWN,
-                    "No publishing-set module %s in this deployment.".formatted(module)));
+            return Either.left(unknownModule(module));
         }
 
         // Freshness BEFORE consuming: a set whose records changed must not burn the ceremony.
@@ -313,7 +311,7 @@ public class PublishingSetService implements PublishingSetApi {
     public Optional<ProblemDetail> publishOnAnchor(String ceremonyId, String setId, String userId) {
         Optional<PublishingSetEntity> found = setRepository.findById(setId);
         if (found.isEmpty()) {
-            return Optional.of(PublishingSetProblems.notFound("No publishing set %s.".formatted(setId)));
+            return Optional.of(setNotFound(setId));
         }
         PublishingSetEntity set = found.get();
         if (set.getState() == PublishingSetState.SIGNED) {
@@ -321,8 +319,7 @@ public class PublishingSetService implements PublishingSetApi {
         }
         PublishingSetModule publishingModule = modules.get(set.getModule());
         if (publishingModule == null) {
-            return Optional.of(PublishingSetProblems.unprocessable(PublishingSetProblems.PUBLISHING_SET_MODULE_UNKNOWN,
-                    "No publishing-set module %s in this deployment.".formatted(set.getModule())));
+            return Optional.of(unknownModule(set.getModule()));
         }
         List<String> recordIds = setRecordIds(set);
 
@@ -360,7 +357,7 @@ public class PublishingSetService implements PublishingSetApi {
     Optional<ProblemDetail> authorizeSigning(String setId, String userId) {
         Optional<PublishingSetEntity> found = setRepository.findById(setId);
         if (found.isEmpty()) {
-            return Optional.of(PublishingSetProblems.notFound("No publishing set %s.".formatted(setId)));
+            return Optional.of(setNotFound(setId));
         }
         PublishingSetEntity set = found.get();
         Optional<ProblemDetail> notSignable = checkSignable(set, userId);
@@ -369,8 +366,7 @@ public class PublishingSetService implements PublishingSetApi {
         }
         PublishingSetModule publishingModule = modules.get(set.getModule());
         if (publishingModule == null) {
-            return Optional.of(PublishingSetProblems.unprocessable(PublishingSetProblems.PUBLISHING_SET_MODULE_UNKNOWN,
-                    "No publishing-set module %s in this deployment.".formatted(set.getModule())));
+            return Optional.of(unknownModule(set.getModule()));
         }
 
         return publishingModule.authorize(set.getOrganisationId(), setRecordIds(set), userId);
@@ -522,5 +518,14 @@ public class PublishingSetService implements PublishingSetApi {
         public RecordsLockedException(String module, List<String> recordIds, Throwable cause) {
             super("%s records %s were locked by a concurrent publishing set".formatted(module, recordIds), cause);
         }
+    }
+
+    private static ProblemDetail setNotFound(String setId) {
+        return PublishingSetProblems.notFound("No publishing set %s.".formatted(setId));
+    }
+
+    private static ProblemDetail unknownModule(String module) {
+        return PublishingSetProblems.unprocessable(PublishingSetProblems.PUBLISHING_SET_MODULE_UNKNOWN,
+                "No publishing-set module %s in this deployment.".formatted(module));
     }
 }
