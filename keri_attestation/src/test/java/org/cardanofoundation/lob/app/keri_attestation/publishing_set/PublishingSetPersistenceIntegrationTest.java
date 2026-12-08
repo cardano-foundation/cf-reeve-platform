@@ -50,6 +50,10 @@ class PublishingSetPersistenceIntegrationTest {
     @Autowired
     private PublishingSetRecordLockRepository lockRepository;
     @Autowired
+    private PublishingSetSignatureRepository signatureRepository;
+    @Autowired
+    private PublishingSetPolicyRepository policyRepository;
+    @Autowired
     private KeriAttestationProperties properties;
     @Autowired
     private EntityManager entityManager;
@@ -88,8 +92,8 @@ class PublishingSetPersistenceIntegrationTest {
         ObjectProvider<AttestationConsumptionApi> consumption = mock(ObjectProvider.class);
         ObjectProvider<Clock> clock = mock(ObjectProvider.class);
         when(clock.getIfAvailable(any())).thenReturn(Clock.systemUTC());
-        return new PublishingSetService(List.of(fakeModule), setRepository, lockRepository, consumption, properties,
-                clock, 14_000, 1447);
+        return new PublishingSetService(List.of(fakeModule), setRepository, lockRepository, signatureRepository,
+                policyRepository, consumption, properties, clock, 14_000, "P7D", 1447);
     }
 
     @Test

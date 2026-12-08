@@ -20,8 +20,10 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import io.vavr.control.Either;
@@ -34,14 +36,24 @@ import org.cardanofoundation.lob.app.keri_attestation.service.AttestationConsump
 
 /**
  * Generic publishing-set orchestration (vLEI epic, LOB-2456-BE-prepare-publication +
- * LOB-2457-BE-attestation-ceremony): one implementation for every module, which only contributes a
- * {@link PublishingSetModule}.
+ * LOB-2457-BE-attestation-ceremony + LOB-2461 multi-signature): one implementation for every module,
+ * which only contributes a {@link PublishingSetModule}.
  *
  * <p><strong>Deviation from decision D1, accepted for reports:</strong> the set is packed and frozen here,
  * synchronously, on the API tier, rather than by the publisher over Kafka. For a report (always K = 1) the
  * outcome is identical. For event sets the packing rule needs the publisher's size knowledge; moving it there only
  * changes who calls {@link PublishingSetModule#freezeBatches}, not the set model, the root, the ceremony
  * or the on-chain format.
+ *
+ * <p><strong>Multi-signature (LOB-2574):</strong> every required signer anchors the same
+ * root in their own wallet, through their own ceremony on {@code PUBLISHING_SET/<setId>}, in any order and
+ * in parallel (the creator only opened the session and need not sign).
+ * The FIRST recorded signature goes in the batch tx itself; every other signature goes on-chain in its own
+ * copy of that tx (same frozen bytes, that signer's 170 ATTEST), so an indexer shows every signer as an
+ * attestation of the same record ({@link AttestedPublishBatch#coSignatures()}). Every signature is recorded
+ * in {@link PublishingSetSignatureEntity} as the audit trail and
+ * stays verifiable in each signer's own KEL. The first signature starts the long pending window, since the
+ * other signers may take days.
  */
 @Slf4j
 @Service
@@ -51,19 +63,26 @@ public class PublishingSetService implements PublishingSetApi {
     /**
      * Technical safety limit for one batch's 1447 bytes, leaving room in a 16 KiB Cardano transaction
      * for the inputs, outputs, witnesses and the ~300-500 byte label-170 block. PROVISIONAL: the format
-     * spike measures the real 170 size for K and the signer count.
+     * spike measures the real 170 size for K. Multi-signature adds nothing on-chain, so it needs no room.
      */
     static final int DEFAULT_MAX_BATCH_METADATA_BYTES = 14_000;
+
+    /** Upper bound for an organisation's signing rule. Also enforced by a CHECK constraint. */
+    static final int MAX_REQUIRED_SIGNATURES = 10;
 
     private final Map<String, PublishingSetModule> modules;
     private final PublishingSetRepository setRepository;
     private final PublishingSetRecordLockRepository lockRepository;
+    private final PublishingSetSignatureRepository signatureRepository;
+    private final PublishingSetPolicyRepository policyRepository;
     /**
      * Lazy: the ceremony service (which implements this) depends on every AttestationTargetProvider,
      * including {@link PublishingSetAttestationTargetProvider}, which depends on this service.
      */
     private final ObjectProvider<AttestationConsumptionApi> attestationConsumptionApi;
     private final Duration setTtl;
+    /** How long a partly signed set waits for its co-signers (replaces the single-signer TTL once the creator signed). */
+    private final Duration pendingMaxAge;
     private final Clock clock;
     private final int maxBatchMetadataBytes;
     private final String metadataLabel;
@@ -71,19 +90,26 @@ public class PublishingSetService implements PublishingSetApi {
     public PublishingSetService(List<PublishingSetModule> modules,
                                 PublishingSetRepository setRepository,
                                 PublishingSetRecordLockRepository lockRepository,
+                                PublishingSetSignatureRepository signatureRepository,
+                                PublishingSetPolicyRepository policyRepository,
                                 ObjectProvider<AttestationConsumptionApi> attestationConsumptionApi,
                                 KeriAttestationProperties properties,
                                 // keri_attestation defines no Clock of its own; use the application's if any
                                 ObjectProvider<Clock> clock,
                                 @Value("${lob.keri-attestation.publishing-set.max-batch-metadata-bytes:" + DEFAULT_MAX_BATCH_METADATA_BYTES + "}") int maxBatchMetadataBytes,
+                                // ISO-8601 (e.g. P7D). Read as a string: a bare context has no String-to-Duration converter.
+                                @Value("${lob.keri-attestation.publishing-set.pending-max-age:P7D}") String pendingMaxAge,
                                 @Value("${lob.l1.transaction.metadata_label:1447}") int metadataLabel) {
         Map<String, PublishingSetModule> byModule = new LinkedHashMap<>();
         modules.forEach(m -> byModule.put(m.module(), m));
         this.modules = Map.copyOf(byModule);
         this.setRepository = setRepository;
         this.lockRepository = lockRepository;
+        this.signatureRepository = signatureRepository;
+        this.policyRepository = policyRepository;
         this.attestationConsumptionApi = attestationConsumptionApi;
         this.setTtl = properties.freezeMaxAge();
+        this.pendingMaxAge = Duration.parse(pendingMaxAge);
         this.clock = clock.getIfAvailable(Clock::systemUTC);
         this.maxBatchMetadataBytes = maxBatchMetadataBytes;
         this.metadataLabel = String.valueOf(metadataLabel);
@@ -94,8 +120,7 @@ public class PublishingSetService implements PublishingSetApi {
                                                                 List<String> recordIds, String userId) {
         PublishingSetModule publishingModule = modules.get(module);
         if (publishingModule == null) {
-            return Either.left(PublishingSetProblems.unprocessable(PublishingSetProblems.PUBLISHING_SET_MODULE_UNKNOWN,
-                    "No publishing-set module %s in this deployment.".formatted(module)));
+            return Either.left(unknownModule(module));
         }
         List<String> sortedIds = recordIds == null ? List.of() : recordIds.stream().distinct().sorted().toList();
         if (sortedIds.isEmpty()) {
@@ -151,6 +176,7 @@ public class PublishingSetService implements PublishingSetApi {
         set.setMetadataLabel(metadataLabel);
         set.setCreatedBy(userId);
         set.setSubmittedAt(LocalDateTime.ofInstant(submittedAt, ZoneOffset.UTC));
+        set.setRequiredSignatures(signingPolicy(organisationId, module).requiredSignatures());
         set.setExpiresAt(now.plus(setTtl));
         for (int i = 0; i < batches.size(); i++) {
             PublishingSetBatchEntity batch = new PublishingSetBatchEntity();
@@ -182,8 +208,8 @@ public class PublishingSetService implements PublishingSetApi {
             throw new RecordsLockedException(module, sortedIds, e);
         }
 
-        log.info("Prepared publishing set {} ({} {} record(s) in {} batch(es), root {})",
-                setId, sortedIds.size(), module, batches.size(), root);
+        log.info("Prepared publishing set {} ({} {} record(s) in {} batch(es), root {}, {} signature(s) required)",
+                setId, sortedIds.size(), module, batches.size(), root, set.getRequiredSignatures());
 
         return Either.right(toView(set));
     }
@@ -207,18 +233,98 @@ public class PublishingSetService implements PublishingSetApi {
         if (set.getState() == PublishingSetState.RELEASED) {
             return Either.right(toView(set));
         }
-        if (set.getState() != PublishingSetState.PREPARED) {
+        if (!set.getState().isOpen()) {
             return Either.left(PublishingSetProblems.conflict(PublishingSetProblems.PUBLISHING_SET_INVALID_STATE,
                     "Publishing set %s is %s and can no longer be released.".formatted(setId, set.getState())));
         }
+        // Only the creator can cancel their session; an administrator cancel is a follow-up.
         if (!set.getCreatedBy().equals(userId)) {
-            return Either.left(PublishingSetProblems.of(org.springframework.http.HttpStatus.FORBIDDEN,
-                    PublishingSetProblems.PUBLISHING_SET_FORBIDDEN,
-                    "Publishing set %s was prepared by another user.".formatted(setId)));
+            return Either.left(forbidden("Publishing set %s was prepared by another user.".formatted(setId)));
+        }
+        doRelease(set);
+        log.info("Publishing set {} cancelled by its creator", setId);
+
+        return Either.right(toView(set));
+    }
+
+    /**
+     * After the user's wallet timed out on this set: release it right away so they can start again, but only a
+     * single-signature set that nobody has signed yet. A multi-signature set keeps its own window: other signers may
+     * be signing it, or have signed it already, and their signatures must not be dropped by one user's timeout.
+     */
+    public Either<ProblemDetail, PreparedPublishingSet> releaseAfterWalletTimeout(String organisationId, String setId,
+                                                                                String userId) {
+        Optional<PublishingSetEntity> found = setRepository.findByIdForUpdate(setId)
+                .filter(s -> s.getOrganisationId().equals(organisationId));
+        if (found.isEmpty()) {
+            return Either.left(PublishingSetProblems.notFound("No publishing set %s.".formatted(setId)));
+        }
+        PublishingSetEntity set = found.get();
+        if (set.getRequiredSignatures() > 1 || set.getState() != PublishingSetState.PREPARED
+                || !set.getCreatedBy().equals(userId)) {
+            return Either.left(PublishingSetProblems.conflict(PublishingSetProblems.PUBLISHING_SET_INVALID_STATE,
+                    "Publishing set %s is kept: it needs %d signatures, is %s, or belongs to another user."
+                            .formatted(setId, set.getRequiredSignatures(), set.getState())));
         }
         doRelease(set);
 
         return Either.right(toView(set));
+    }
+
+    @Override
+    public Either<ProblemDetail, PreparedPublishingSet> reject(String organisationId, String setId, String userId) {
+        Optional<PublishingSetEntity> found = setRepository.findByIdForUpdate(setId)
+                .filter(s -> s.getOrganisationId().equals(organisationId));
+        if (found.isEmpty()) {
+            return Either.left(PublishingSetProblems.notFound("No publishing set %s.".formatted(setId)));
+        }
+        PublishingSetEntity set = found.get();
+        if (!set.getState().isOpen()) {
+            return Either.left(PublishingSetProblems.conflict(PublishingSetProblems.PUBLISHING_SET_INVALID_STATE,
+                    "Publishing set %s is %s and can no longer be rejected.".formatted(setId, set.getState())));
+        }
+        if (set.getCreatedBy().equals(userId)) {
+            return Either.left(PublishingSetProblems.unprocessable(PublishingSetProblems.PUBLISHING_SET_INVALID_STATE,
+                    "The creator cancels their own publishing set (release) rather than rejecting it."));
+        }
+        PublishingSetModule publishingModule = modules.get(set.getModule());
+        if (publishingModule == null) {
+            return Either.left(unknownModule(set.getModule()));
+        }
+        Optional<ProblemDetail> denied = publishingModule.authorize(set.getOrganisationId(), setRecordIds(set), userId);
+        if (denied.isPresent()) {
+            return Either.left(denied.get());
+        }
+        set.setRejectedBy(userId);
+        set.setRejectedAt(LocalDateTime.now(clock));
+        doRelease(set);
+        log.info("Publishing set {} rejected by co-signer {}; records released, {} signature(s) dropped",
+                setId, userId, signatureRepository.findBySetIdOrderBySignedAtAsc(setId).size());
+
+        return Either.right(toView(set));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<PreparedPublishingSet> pendingSignatures(String organisationId, String module, String userId) {
+        PublishingSetModule publishingModule = modules.get(module);
+        if (publishingModule == null) {
+            return List.of();
+        }
+        LocalDateTime now = LocalDateTime.now(clock);
+
+        // Every open multi-signature set this user may still sign, signed by others or not yet. Not their
+        // own: the creator comes back to it through prepare, which resumes it.
+        return java.util.stream.Stream.of(PublishingSetState.PREPARED, PublishingSetState.PENDING_SIGNATURES)
+                .flatMap(state -> setRepository.findByOrganisationIdAndModuleAndState(organisationId, module, state).stream())
+                .filter(set -> set.getRequiredSignatures() > 1)
+                .filter(set -> !set.getCreatedBy().equals(userId))
+                .filter(set -> set.getExpiresAt().isAfter(now))
+                .filter(set -> signatureRepository.findBySetIdOrderBySignedAtAsc(set.getId()).stream()
+                        .noneMatch(s -> s.getUserId().equals(userId)))
+                .filter(set -> publishingModule.authorize(organisationId, setRecordIds(set), userId).isEmpty())
+                .map(this::toView)
+                .toList();
     }
 
     @Override
@@ -229,7 +335,7 @@ public class PublishingSetService implements PublishingSetApi {
         return lockRepository.findByModuleAndRecordIdInAndActiveTrue(module, List.of(recordId)).stream()
                 .map(lock -> setRepository.findById(lock.getSetId()))
                 .flatMap(Optional::stream)
-                .anyMatch(set -> set.getState() == PublishingSetState.PREPARED && set.getExpiresAt().isAfter(now));
+                .anyMatch(set -> set.getState().isOpen() && set.getExpiresAt().isAfter(now));
     }
 
     @Override
@@ -253,8 +359,7 @@ public class PublishingSetService implements PublishingSetApi {
         }
         PublishingSetModule publishingModule = modules.get(module);
         if (publishingModule == null) {
-            return Either.left(PublishingSetProblems.unprocessable(PublishingSetProblems.PUBLISHING_SET_MODULE_UNKNOWN,
-                    "No publishing-set module %s in this deployment.".formatted(module)));
+            return Either.left(unknownModule(module));
         }
 
         // Freshness BEFORE consuming: a set whose records changed must not burn the ceremony.
@@ -276,40 +381,66 @@ public class PublishingSetService implements PublishingSetApi {
                     .formatted(ceremonyId, attestation.digestQb64(), setId, set.getRoot()));
         }
 
+        List<PublishingSetSignatureEntity> signatures = recordSignature(set, ceremonyId, userId, attestation);
+        LocalDateTime now = LocalDateTime.now(clock);
+        if (set.getAttesterAid() == null) {
+            // The first signature, whoever gives it, is the on-chain one.
+            set.setCeremonyId(ceremonyId);
+            set.setAttesterAid(attestation.aid());
+            set.setPayloadSaid(attestation.payloadSaid());
+            set.setKelSequence(attestation.kelSequence());
+        }
+
+        if (signatures.size() < set.getRequiredSignatures()) {
+            if (set.getState() == PublishingSetState.PREPARED) {
+                // The first signature, whoever gives it, starts the longer window for the other signers.
+                set.setState(PublishingSetState.PENDING_SIGNATURES);
+                set.setExpiresAt(now.plus(pendingMaxAge));
+            }
+            setRepository.save(set);
+            log.info("Publishing set {} signed by {} ({} of {}); waiting for the other signers", setId, attestation.aid(),
+                    signatures.size(), set.getRequiredSignatures());
+
+            return Either.left(pendingProblem(set, signatures.size()));
+        }
+
         set.setState(PublishingSetState.SIGNED);
-        set.setCeremonyId(ceremonyId);
-        set.setAttesterAid(attestation.aid());
-        set.setPayloadSaid(attestation.payloadSaid());
-        set.setKelSequence(attestation.kelSequence());
-        set.setSignedAt(LocalDateTime.now(clock));
+        set.setSignedAt(now);
         setRepository.save(set);
         // From here the module's own published state (e.g. report.ledgerDispatchApproved) keeps the
         // records immutable; the set lock is no longer needed.
         lockRepository.deactivateBySetId(setId);
 
         List<String> leaves = set.getBatches().stream().map(PublishingSetBatchEntity::getLeafDigest).toList();
+        // Every other signer goes on-chain too, each in its own copy of the batch (same bytes, their 170).
+        List<AttestedPublishBatch.CoSignature> coSignatures = signatures.stream()
+                .filter(s -> !s.getCeremonyId().equals(set.getCeremonyId()))
+                .map(s -> new AttestedPublishBatch.CoSignature(s.getAid(), s.getPayloadSaid(), s.getKelSequence()))
+                .toList();
         List<AttestedPublishBatch> result = new ArrayList<>();
         for (PublishingSetBatchEntity batch : set.getBatches()) {
             result.add(new AttestedPublishBatch(setId, batch.getBatchIndex(), set.getBatchCount(), set.getRoot(),
                     PublishingSetMerkle.path(leaves, batch.getBatchIndex()), set.getMetadataLabel(),
-                    HexFormat.of().formatHex(batch.getMetadataCbor()), attestation.aid(),
-                    attestation.payloadSaid(), attestation.kelSequence()));
+                    HexFormat.of().formatHex(batch.getMetadataCbor()), set.getAttesterAid(),
+                    set.getPayloadSaid(), set.getKelSequence(), coSignatures));
         }
-        log.info("Publishing set {} signed by {} (ceremony {}), {} batch(es) handed to the module",
-                setId, attestation.aid(), ceremonyId, result.size());
+        log.info("Publishing set {} fully signed ({} of {}, last by {}, on-chain signer {}), {} batch(es) handed to the module",
+                setId, signatures.size(), set.getRequiredSignatures(), attestation.aid(), set.getAttesterAid(), result.size());
 
         return Either.right(result);
     }
 
     /**
      * Server-side completion (vLEI flow: after the signature the records are "awaiting broadcast", no
-     * client involved): consumes the anchored ceremony and has the owning module publish the set.
-     * Runs in its own transaction; any failure rolls everything back, leaving the ceremony
-     * ATTEST_ANCHORED and the set PREPARED, so the client's manual publish still works as a fallback.
+     * client involved): consumes the anchored ceremony, records the signature and, once the set has all
+     * its signatures, has the owning module publish it. Runs in its own transaction; any failure rolls
+     * everything back, leaving the ceremony ATTEST_ANCHORED and the set as it was, so the client's manual
+     * publish still works as a fallback.
      *
-     * @return the problem that stopped it, or empty when the set is published (or already was)
+     * @return the problem that stopped it, or empty when the signature was recorded (and the set
+     *         published, if it was the last one needed), or the set was already published
      */
-    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.REQUIRES_NEW)
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public Optional<ProblemDetail> publishOnAnchor(String ceremonyId, String setId, String userId) {
         Optional<PublishingSetEntity> found = setRepository.findById(setId);
         if (found.isEmpty()) {
@@ -321,18 +452,26 @@ public class PublishingSetService implements PublishingSetApi {
         }
         PublishingSetModule publishingModule = modules.get(set.getModule());
         if (publishingModule == null) {
-            return Optional.of(PublishingSetProblems.unprocessable(PublishingSetProblems.PUBLISHING_SET_MODULE_UNKNOWN,
-                    "No publishing-set module %s in this deployment.".formatted(set.getModule())));
+            return Optional.of(unknownModule(set.getModule()));
         }
         List<String> recordIds = setRecordIds(set);
 
         Either<ProblemDetail, List<AttestedPublishBatch>> signed = consumeSigned(set.getOrganisationId(), setId,
                 ceremonyId, set.getModule(), recordIds, userId);
         if (signed.isLeft()) {
+            if (PENDING_SIGNATURES.equals(signed.getLeft().getTitle())) {
+                return Optional.empty();
+            }
             return Optional.of(signed.getLeft());
         }
+        // The publisher of record is whoever's signature is on-chain (the first signer).
+        String onChainSigner = signatureRepository.findBySetIdOrderBySignedAtAsc(setId).stream()
+                .filter(s -> s.getCeremonyId().equals(set.getCeremonyId()))
+                .map(PublishingSetSignatureEntity::getUserId)
+                .findFirst()
+                .orElse(userId);
         Either<ProblemDetail, Void> published = publishingModule.publishSigned(set.getOrganisationId(), recordIds,
-                signed.get(), userId);
+                signed.get(), onChainSigner);
         if (published.isLeft()) {
             // Undo the consumption: this transaction must not leave a SIGNED set with unpublished records.
             throw new ServerSidePublishFailed(published.getLeft());
@@ -340,6 +479,44 @@ public class PublishingSetService implements PublishingSetApi {
         log.info("Publishing set {} published server-side after the wallet anchored it (ceremony {})", setId, ceremonyId);
 
         return Optional.empty();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public SigningPolicy signingPolicy(String organisationId, String module) {
+        int required = policyRepository.findById(new PublishingSetPolicyEntity.Key(organisationId, module))
+                .map(PublishingSetPolicyEntity::getRequiredSignatures)
+                .orElse(1);
+
+        return new SigningPolicy(organisationId, module, required);
+    }
+
+    @Override
+    public Either<ProblemDetail, SigningPolicy> updateSigningPolicy(String organisationId, String module,
+                                                                    int requiredSignatures, String userId) {
+        if (!modules.containsKey(module)) {
+            return Either.left(unknownModule(module));
+        }
+        if (requiredSignatures < 1 || requiredSignatures > MAX_REQUIRED_SIGNATURES) {
+            return Either.left(PublishingSetProblems.unprocessable(PublishingSetProblems.SIGNING_POLICY_INVALID,
+                    "Required signatures must be between 1 and %d, got %d."
+                            .formatted(MAX_REQUIRED_SIGNATURES, requiredSignatures)));
+        }
+        PublishingSetPolicyEntity policy = policyRepository.findById(new PublishingSetPolicyEntity.Key(organisationId, module))
+                .orElseGet(() -> {
+                    PublishingSetPolicyEntity created = new PublishingSetPolicyEntity();
+                    created.setOrganisationId(organisationId);
+                    created.setModule(module);
+                    return created;
+                });
+        policy.setRequiredSignatures(requiredSignatures);
+        policy.setUpdatedBy(userId);
+        policy.setUpdatedAt(LocalDateTime.now(clock));
+        policyRepository.save(policy);
+        log.info("Signing policy for {} in organisation {} set to {} signature(s) by {}", module, organisationId,
+                requiredSignatures, userId);
+
+        return Either.right(new SigningPolicy(organisationId, module, requiredSignatures));
     }
 
     /** Rolls back {@link #publishOnAnchor}'s transaction, carrying the module's problem out. */
@@ -356,6 +533,17 @@ public class PublishingSetService implements PublishingSetApi {
         }
     }
 
+    /**
+     * Thrown (rolling back the ceremony consumption) when a signature would count the same wallet
+     * identifier twice in one set: two Reeve users linked to the same wallet are one signer.
+     */
+    @org.springframework.web.bind.annotation.ResponseStatus(HttpStatus.CONFLICT)
+    public static class DuplicateSignerException extends RuntimeException {
+        public DuplicateSignerException(String setId, String aid, Throwable cause) {
+            super("Wallet identifier %s has already signed publishing set %s".formatted(aid, setId), cause);
+        }
+    }
+
     /** Used by the target provider at ceremony creation and at the ATTEST step. */
     Optional<ProblemDetail> authorizeSigning(String setId, String userId) {
         Optional<PublishingSetEntity> found = setRepository.findById(setId);
@@ -369,8 +557,7 @@ public class PublishingSetService implements PublishingSetApi {
         }
         PublishingSetModule publishingModule = modules.get(set.getModule());
         if (publishingModule == null) {
-            return Optional.of(PublishingSetProblems.unprocessable(PublishingSetProblems.PUBLISHING_SET_MODULE_UNKNOWN,
-                    "No publishing-set module %s in this deployment.".formatted(set.getModule())));
+            return Optional.of(unknownModule(set.getModule()));
         }
 
         return publishingModule.authorize(set.getOrganisationId(), setRecordIds(set), userId);
@@ -381,23 +568,57 @@ public class PublishingSetService implements PublishingSetApi {
         return setRepository.findById(setId);
     }
 
+    /**
+     * Who may sign now: a single-signature set only its creator; a multi-signature set any user who has not
+     * signed it yet, in any order. The module's {@code authorize} decides whether that user may publish at all.
+     */
     private Optional<ProblemDetail> checkSignable(PublishingSetEntity set, String userId) {
-        if (set.getState() != PublishingSetState.PREPARED) {
+        if (!set.getState().isOpen()) {
             return Optional.of(PublishingSetProblems.conflict(PublishingSetProblems.PUBLISHING_SET_INVALID_STATE,
-                    "Publishing set %s is %s, not PREPARED.".formatted(set.getId(), set.getState())));
+                    "Publishing set %s is %s and is not waiting for a signature.".formatted(set.getId(), set.getState())));
         }
         if (!set.getExpiresAt().isAfter(LocalDateTime.now(clock))) {
             return Optional.of(PublishingSetProblems.conflict(PublishingSetProblems.PUBLISHING_SET_EXPIRED,
                     "Publishing set %s expired at %s.".formatted(set.getId(), set.getExpiresAt())));
         }
-        // Single signer (phase 1): the user who clicked Publish & Attest signs. Co-signers are LOB-2461.
-        if (!set.getCreatedBy().equals(userId)) {
-            return Optional.of(PublishingSetProblems.of(org.springframework.http.HttpStatus.FORBIDDEN,
-                    PublishingSetProblems.PUBLISHING_SET_FORBIDDEN,
-                    "Publishing set %s was prepared by another user.".formatted(set.getId())));
+        if (set.getRequiredSignatures() <= 1 && !set.getCreatedBy().equals(userId)) {
+            return Optional.of(forbidden("Publishing set %s was prepared by another user.".formatted(set.getId())));
+        }
+        if (signatureRepository.findBySetIdOrderBySignedAtAsc(set.getId()).stream()
+                .anyMatch(s -> s.getUserId().equals(userId))) {
+            return Optional.of(PublishingSetProblems.conflict(PublishingSetProblems.PUBLISHING_SET_ALREADY_SIGNED,
+                    "You have already signed publishing set %s.".formatted(set.getId())));
         }
 
         return Optional.empty();
+    }
+
+    /** Saves the signature and returns all of the set's signatures, this one included. */
+    private List<PublishingSetSignatureEntity> recordSignature(PublishingSetEntity set, String ceremonyId,
+                                                               String userId, ConsumedAttestation attestation) {
+        List<PublishingSetSignatureEntity> existing = signatureRepository.findBySetIdOrderBySignedAtAsc(set.getId());
+        if (existing.stream().anyMatch(s -> s.getAid().equals(attestation.aid()))) {
+            throw new DuplicateSignerException(set.getId(), attestation.aid(), null);
+        }
+        PublishingSetSignatureEntity signature = new PublishingSetSignatureEntity();
+        signature.setId(UUID.randomUUID().toString());
+        signature.setSetId(set.getId());
+        signature.setCeremonyId(ceremonyId);
+        signature.setUserId(userId);
+        signature.setAid(attestation.aid());
+        signature.setPayloadSaid(attestation.payloadSaid());
+        signature.setKelSequence(attestation.kelSequence());
+        signature.setSignedAt(LocalDateTime.now(clock));
+        try {
+            // The unique keys (set, user) and (set, aid) are the cross-pod arbiter against counting twice.
+            signatureRepository.saveAndFlush(signature);
+        } catch (DataIntegrityViolationException e) {
+            throw new DuplicateSignerException(set.getId(), attestation.aid(), e);
+        }
+        List<PublishingSetSignatureEntity> all = new ArrayList<>(existing);
+        all.add(signature);
+
+        return all;
     }
 
     private Optional<ProblemDetail> verifyUnchanged(PublishingSetModule publishingModule, PublishingSetEntity set) {
@@ -446,8 +667,9 @@ public class PublishingSetService implements PublishingSetApi {
     }
 
     /**
-     * The live PREPARED set this user already holds for exactly these records, if its frozen bytes still
-     * match the records. A set whose records changed is released here, so the caller prepares a new one.
+     * The live open set this user already holds for exactly these records, if its frozen bytes still
+     * match the records. A set whose records changed is released here (any signatures it collected no
+     * longer count), so the caller prepares a new one.
      */
     private Optional<PublishingSetEntity> findResumableSet(PublishingSetModule publishingModule,
                                                            List<String> sortedIds, String userId) {
@@ -462,7 +684,7 @@ public class PublishingSetService implements PublishingSetApi {
             return Optional.empty();
         }
         PublishingSetEntity set = found.get();
-        boolean sameOwnerAndRecords = set.getState() == PublishingSetState.PREPARED
+        boolean sameOwnerAndRecords = set.getState().isOpen()
                 && set.getExpiresAt().isAfter(now)
                 && set.getCreatedBy().equals(userId)
                 && setRecordIds(set).equals(sortedIds);
@@ -478,7 +700,7 @@ public class PublishingSetService implements PublishingSetApi {
         return Optional.of(set);
     }
 
-    /** Releases expired PREPARED sets holding any of these records; reports the first live lock found. */
+    /** Releases expired open sets holding any of these records; reports the first live lock found. */
     private Optional<ProblemDetail> releaseExpiredOrReportLocked(String module, List<String> recordIds) {
         LocalDateTime now = LocalDateTime.now(clock);
         for (PublishingSetRecordLockEntity lock : lockRepository.findByModuleAndRecordIdInAndActiveTrue(module, recordIds)) {
@@ -487,10 +709,10 @@ public class PublishingSetService implements PublishingSetApi {
                 continue;
             }
             PublishingSetEntity set = holder.get();
-            if (set.getState() == PublishingSetState.PREPARED && !set.getExpiresAt().isAfter(now)) {
+            if (set.getState().isOpen() && !set.getExpiresAt().isAfter(now)) {
                 log.info("Releasing expired publishing set {}", set.getId());
                 doRelease(set);
-            } else if (set.getState() == PublishingSetState.PREPARED) {
+            } else if (set.getState().isOpen()) {
                 return Optional.of(PublishingSetProblems.conflict(PublishingSetProblems.RECORDS_LOCKED,
                         "%s %s is already in publishing set %s awaiting signature.".formatted(module,
                                 lock.getRecordId(), set.getId())));
@@ -511,13 +733,35 @@ public class PublishingSetService implements PublishingSetApi {
         return set.getBatches().stream().flatMap(b -> b.getRecordIds().stream()).sorted().toList();
     }
 
-    private static PreparedPublishingSet toView(PublishingSetEntity set) {
-        return new PreparedPublishingSet(set.getId(), set.getModule(), set.getRecordCount(), set.getBatchCount(),
-                set.getRoot(), set.getState(), set.getExpiresAt());
+    private PreparedPublishingSet toView(PublishingSetEntity set) {
+        List<PreparedPublishingSet.Signature> signatures = signatureRepository.findBySetIdOrderBySignedAtAsc(set.getId())
+                .stream()
+                .map(s -> new PreparedPublishingSet.Signature(s.getUserId(), s.getAid(), s.getPayloadSaid(),
+                        s.getKelSequence(), s.getSignedAt(), s.getCeremonyId().equals(set.getCeremonyId())))
+                .toList();
+
+        return new PreparedPublishingSet(set.getId(), set.getModule(), setRecordIds(set), set.getRecordCount(), set.getBatchCount(),
+                set.getRoot(), set.getState(), set.getExpiresAt(), set.getCreatedBy(), set.getRequiredSignatures(),
+                signatures, set.getRejectedBy());
+    }
+
+    private static ProblemDetail pendingProblem(PublishingSetEntity set, int collected) {
+        return PublishingSetProblems.of(HttpStatus.ACCEPTED, PENDING_SIGNATURES,
+                "Signature recorded: %d of %d. Publishing set %s waits for the remaining signatures."
+                        .formatted(collected, set.getRequiredSignatures(), set.getId()));
+    }
+
+    private static ProblemDetail forbidden(String detail) {
+        return PublishingSetProblems.of(HttpStatus.FORBIDDEN, PublishingSetProblems.PUBLISHING_SET_FORBIDDEN, detail);
+    }
+
+    private static ProblemDetail unknownModule(String module) {
+        return PublishingSetProblems.unprocessable(PublishingSetProblems.PUBLISHING_SET_MODULE_UNKNOWN,
+                "No publishing-set module %s in this deployment.".formatted(module));
     }
 
     /** Thrown (to roll the transaction back) when the unique lock index rejects a concurrent prepare. */
-    @org.springframework.web.bind.annotation.ResponseStatus(org.springframework.http.HttpStatus.CONFLICT)
+    @org.springframework.web.bind.annotation.ResponseStatus(HttpStatus.CONFLICT)
     public static class RecordsLockedException extends RuntimeException {
         public RecordsLockedException(String module, List<String> recordIds, Throwable cause) {
             super("%s records %s were locked by a concurrent publishing set".formatted(module, recordIds), cause);

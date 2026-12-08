@@ -74,6 +74,8 @@ public class PublishingSetEntity implements Persistable<String> {
     @Column(name = "expires_at", nullable = false)
     private LocalDateTime expiresAt;
 
+    // The creator's signature: the one written on-chain (170 ATTEST). Every signature, the creator's
+    // included, is also in keri_publishing_set_signature.
     @Column(name = "ceremony_id", length = 36)
     private String ceremonyId;
 
@@ -91,6 +93,17 @@ public class PublishingSetEntity implements Persistable<String> {
 
     @Column(name = "released_at")
     private LocalDateTime releasedAt;
+
+    /** Signatures this set needs before it is published, copied from the organisation's policy at prepare. */
+    @Column(name = "required_signatures", nullable = false)
+    private int requiredSignatures = 1;
+
+    /** The co-signer whose reject ended the session (decision D7), if that is how it ended. */
+    @Column(name = "rejected_by")
+    private String rejectedBy;
+
+    @Column(name = "rejected_at")
+    private LocalDateTime rejectedAt;
 
     @OneToMany(mappedBy = "setId", cascade = CascadeType.ALL, fetch = FetchType.EAGER)
     @OrderBy("batchIndex ASC")

@@ -17,6 +17,8 @@ public final class PublishingSetProblems {
     public static final String TOO_LARGE_TO_ATTEST = "TOO_LARGE_TO_ATTEST";
     public static final String ATTESTED_CONTENT_CHANGED = "ATTESTED_CONTENT_CHANGED";
     public static final String ATTESTED_ROOT_MISMATCH = "ATTESTED_ROOT_MISMATCH";
+    public static final String PUBLISHING_SET_ALREADY_SIGNED = "PUBLISHING_SET_ALREADY_SIGNED";
+    public static final String SIGNING_POLICY_INVALID = "SIGNING_POLICY_INVALID";
 
     private PublishingSetProblems() {
     }

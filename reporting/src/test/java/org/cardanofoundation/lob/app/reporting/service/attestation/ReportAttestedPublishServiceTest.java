@@ -73,7 +73,8 @@ class ReportAttestedPublishServiceTest {
                 new ReportAttestedPublisher(reportRepository, users, eventPublisher), apiProvider);
         // default: the set is still waiting for its signature (not yet published server-side)
         when(publishingSetApi.get(anyString(), anyString())).thenReturn(Either.right(new PreparedPublishingSet(
-                "set-1", "REPORT", 1, 1, "Eroot", PublishingSetState.PREPARED, java.time.LocalDateTime.now().plusHours(1))));
+                "set-1", "REPORT", List.of("report-1"), 1, 1, "Eroot", PublishingSetState.PREPARED, java.time.LocalDateTime.now().plusHours(1),
+                "user-1", 1, List.of(), null)));
 
         report = new ReportEntity();
         report.setId("report-1");
@@ -158,7 +159,8 @@ class ReportAttestedPublishServiceTest {
         report.setLedgerDispatchApproved(true);
         when(reportRepository.findByOrganisationIdAndId(ORG, "report-1")).thenReturn(Optional.of(report));
         when(publishingSetApi.get(ORG, "set-1")).thenReturn(Either.right(new PreparedPublishingSet(
-                "set-1", "REPORT", 1, 1, "Eroot", PublishingSetState.SIGNED, java.time.LocalDateTime.now())));
+                "set-1", "REPORT", List.of("report-1"), 1, 1, "Eroot", PublishingSetState.SIGNED, java.time.LocalDateTime.now(),
+                "user-1", 1, List.of(), null)));
 
         Either<ProblemDetail, ReportResponseDto> result = service.publish(ORG, "report-1", "set-1", "cer-1");
 

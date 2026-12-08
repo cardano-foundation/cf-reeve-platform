@@ -48,10 +48,14 @@ class PublishingSetServiceTest {
 
     private final Map<String, PublishingSetEntity> sets = new HashMap<>();
     private final List<PublishingSetRecordLockEntity> locks = new ArrayList<>();
+    private final List<PublishingSetSignatureEntity> signatures = new ArrayList<>();
+    private final Map<PublishingSetPolicyEntity.Key, PublishingSetPolicyEntity> policies = new HashMap<>();
     private final AtomicReference<String> reportContent = new AtomicReference<>("v1");
 
     private PublishingSetRepository setRepository;
     private PublishingSetRecordLockRepository lockRepository;
+    private PublishingSetSignatureRepository signatureRepository;
+    private PublishingSetPolicyRepository policyRepository;
     private AttestationConsumptionApi consumptionApi;
     private Clock clock;
     private PublishingSetService service;
@@ -93,6 +97,26 @@ class PublishingSetServiceTest {
         setRepository = mock(PublishingSetRepository.class);
         lockRepository = mock(PublishingSetRecordLockRepository.class);
         consumptionApi = mock(AttestationConsumptionApi.class);
+        signatureRepository = mock(PublishingSetSignatureRepository.class);
+        policyRepository = mock(PublishingSetPolicyRepository.class);
+        lenient().when(signatureRepository.saveAndFlush(any())).thenAnswer(inv -> {
+            PublishingSetSignatureEntity signature = inv.getArgument(0);
+            boolean duplicate = signatures.stream().anyMatch(s -> s.getSetId().equals(signature.getSetId())
+                    && (s.getUserId().equals(signature.getUserId()) || s.getAid().equals(signature.getAid())));
+            if (duplicate) {
+                throw new org.springframework.dao.DataIntegrityViolationException("uq_keri_publishing_set_signature");
+            }
+            signatures.add(signature);
+            return signature;
+        });
+        lenient().when(signatureRepository.findBySetIdOrderBySignedAtAsc(anyString())).thenAnswer(inv ->
+                signatures.stream().filter(s -> s.getSetId().equals(inv.getArgument(0))).toList());
+        lenient().when(policyRepository.findById(any())).thenAnswer(inv -> Optional.ofNullable(policies.get(inv.getArgument(0))));
+        lenient().when(policyRepository.save(any())).thenAnswer(inv -> {
+            PublishingSetPolicyEntity policy = inv.getArgument(0);
+            policies.put(new PublishingSetPolicyEntity.Key(policy.getOrganisationId(), policy.getModule()), policy);
+            return policy;
+        });
         clock = Clock.fixed(NOW, ZoneOffset.UTC);
         KeriAttestationProperties properties = mock(KeriAttestationProperties.class);
         when(properties.freezeMaxAge()).thenReturn(Duration.ofHours(1));
@@ -105,6 +129,11 @@ class PublishingSetServiceTest {
         lenient().when(setRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
         lenient().when(setRepository.findByIdForUpdate(anyString())).thenAnswer(inv -> Optional.ofNullable(sets.get(inv.<String>getArgument(0))));
         lenient().when(setRepository.findById(anyString())).thenAnswer(inv -> Optional.ofNullable(sets.get(inv.<String>getArgument(0))));
+        lenient().when(setRepository.findByIdAndOrganisationId(anyString(), anyString())).thenAnswer(inv ->
+                Optional.ofNullable(sets.get(inv.<String>getArgument(0))).filter(s -> s.getOrganisationId().equals(inv.getArgument(1))));
+        lenient().when(setRepository.findByOrganisationIdAndModuleAndState(anyString(), anyString(), any())).thenAnswer(inv ->
+                sets.values().stream().filter(s -> s.getOrganisationId().equals(inv.getArgument(0))
+                        && s.getModule().equals(inv.getArgument(1)) && s.getState() == inv.getArgument(2)).toList());
         lenient().when(lockRepository.save(any())).thenAnswer(inv -> {
             locks.add(inv.getArgument(0));
             return inv.getArgument(0);
@@ -121,8 +150,8 @@ class PublishingSetServiceTest {
         org.springframework.beans.factory.ObjectProvider<AttestationConsumptionApi> consumptionApiProvider =
                 mock(org.springframework.beans.factory.ObjectProvider.class);
         lenient().when(consumptionApiProvider.getObject()).thenReturn(consumptionApi);
-        service = new PublishingSetService(List.of(fakeModule), setRepository, lockRepository, consumptionApiProvider,
-                properties, clockProvider(clock), 14_000, 1447);
+        service = new PublishingSetService(List.of(fakeModule), setRepository, lockRepository, signatureRepository,
+                policyRepository, consumptionApiProvider, properties, clockProvider(clock), 14_000, "P7D", 1447);
     }
 
     @SuppressWarnings("unchecked")
@@ -327,6 +356,20 @@ class PublishingSetServiceTest {
     }
 
     @Test
+    void walletTimeout_onAMultiSignatureSet_keepsIt_soOtherSignaturesAreNotDropped() {
+        service.updateSigningPolicy(ORG, "REPORT", 2, "admin");
+        PreparedPublishingSet prepared = service.prepare(ORG, "REPORT", List.of("r1"), USER).get();
+        anchored("cer-2", prepared, "user-2", "Ecosigner", "3");
+        service.publishOnAnchor("cer-2", prepared.setId(), "user-2");
+        PublishingSetAnchoredListener listener = new PublishingSetAnchoredListener(service);
+
+        listener.onTimedOut(new AttestationTimedOutEvent("cer-1", PublishingSetApi.TARGET_TYPE, prepared.setId(), ORG, USER));
+
+        assertThat(service.find(prepared.setId()).orElseThrow().getState()).isEqualTo(PublishingSetState.PENDING_SIGNATURES);
+        assertThat(service.isLocked("REPORT", "r1")).isTrue();
+    }
+
+    @Test
     void walletTimeout_ofAnotherUser_orAnotherTarget_releasesNothing() {
         PreparedPublishingSet prepared = service.prepare(ORG, "REPORT", List.of("r1"), USER).get();
         PublishingSetAnchoredListener listener = new PublishingSetAnchoredListener(service);
@@ -398,6 +441,263 @@ class PublishingSetServiceTest {
         sets.get(prepared.setId()).setState(PublishingSetState.SIGNED);
 
         assertThat(service.publishOnAnchor("cer-1", prepared.setId(), USER)).isEmpty();
+        assertThat(publishedBatches).isEmpty();
+    }
+
+    // --- multi-signature (LOB-2461 PoC): all sign in their wallet, any order; the first signature goes on-chain ---
+
+    private static final String COSIGNER = "user-2";
+
+    private PreparedPublishingSet prepareWithTwoSignatures() {
+        service.updateSigningPolicy(ORG, "REPORT", 2, "admin");
+        return service.prepare(ORG, "REPORT", List.of("r1"), USER).get();
+    }
+
+    private void anchored(String ceremonyId, PreparedPublishingSet prepared, String userId, String aid, String saidSuffix) {
+        when(consumptionApi.validateAndConsume(ceremonyId, PublishingSetApi.TARGET_TYPE, prepared.setId(), userId))
+                .thenReturn(Either.right(new ConsumedAttestation(ceremonyId, aid, prepared.root(), "Esaid-" + saidSuffix,
+                        "1447", saidSuffix)));
+    }
+
+    @Test
+    void signingPolicy_defaultsToOneSignature_andIsSnapshottedOnTheSetAtPrepare() {
+        assertThat(service.signingPolicy(ORG, "REPORT").requiredSignatures()).isEqualTo(1);
+
+        PreparedPublishingSet prepared = prepareWithTwoSignatures();
+        service.updateSigningPolicy(ORG, "REPORT", 3, "admin");
+
+        assertThat(prepared.requiredSignatures()).isEqualTo(2);
+        assertThat(sets.get(prepared.setId()).getRequiredSignatures()).isEqualTo(2);
+    }
+
+    @Test
+    void signingPolicy_outOfRange_isRefused() {
+        assertThat(service.updateSigningPolicy(ORG, "REPORT", 0, "admin").getLeft().getTitle())
+                .isEqualTo(PublishingSetProblems.SIGNING_POLICY_INVALID);
+        assertThat(service.updateSigningPolicy(ORG, "REPORT", 11, "admin").getLeft().getTitle())
+                .isEqualTo(PublishingSetProblems.SIGNING_POLICY_INVALID);
+        assertThat(service.updateSigningPolicy(ORG, "EVENTS", 2, "admin").getLeft().getTitle())
+                .isEqualTo(PublishingSetProblems.PUBLISHING_SET_MODULE_UNKNOWN);
+    }
+
+    @Test
+    void singleSigner_recordsTheSignature_andPublishesAsBefore() {
+        PreparedPublishingSet prepared = service.prepare(ORG, "REPORT", List.of("r1"), USER).get();
+        anchored("cer-1", prepared, USER, "Ecreator", "7");
+
+        assertThat(service.publishOnAnchor("cer-1", prepared.setId(), USER)).isEmpty();
+
+        assertThat(sets.get(prepared.setId()).getState()).isEqualTo(PublishingSetState.SIGNED);
+        assertThat(publishedBatches).singleElement().satisfies(batch -> assertThat(batch.coSignatures()).isEmpty());
+        assertThat(service.get(ORG, prepared.setId()).get().signatures())
+                .singleElement().satisfies(s -> {
+                    assertThat(s.userId()).isEqualTo(USER);
+                    assertThat(s.onChain()).isTrue();
+                });
+    }
+
+    @Test
+    void twoSignatures_creatorSigns_setWaitsForTheCoSigner_stillLocked_withTheLongerWindow() {
+        PreparedPublishingSet prepared = prepareWithTwoSignatures();
+        anchored("cer-1", prepared, USER, "Ecreator", "7");
+
+        assertThat(service.publishOnAnchor("cer-1", prepared.setId(), USER)).isEmpty();
+
+        PublishingSetEntity set = sets.get(prepared.setId());
+        assertThat(set.getState()).isEqualTo(PublishingSetState.PENDING_SIGNATURES);
+        assertThat(set.getAttesterAid()).isEqualTo("Ecreator");
+        assertThat(set.getExpiresAt()).isEqualTo(java.time.LocalDateTime.ofInstant(NOW, ZoneOffset.UTC).plusDays(7));
+        assertThat(publishedBatches).isEmpty();
+        assertThat(service.isLocked("REPORT", "r1")).isTrue();
+        // the creator's own client publish call learns it is waiting, and nothing is published
+        assertThat(service.get(ORG, prepared.setId()).get().signatureCount()).isEqualTo(1);
+    }
+
+    @Test
+    void twoSignatures_coSignerCompletes_publishedWithTheCreatorsSignatureOnChain() {
+        PreparedPublishingSet prepared = prepareWithTwoSignatures();
+        anchored("cer-1", prepared, USER, "Ecreator", "7");
+        anchored("cer-2", prepared, COSIGNER, "Ecosigner", "3");
+        service.publishOnAnchor("cer-1", prepared.setId(), USER);
+
+        assertThat(service.publishOnAnchor("cer-2", prepared.setId(), COSIGNER)).isEmpty();
+
+        assertThat(sets.get(prepared.setId()).getState()).isEqualTo(PublishingSetState.SIGNED);
+        assertThat(service.isLocked("REPORT", "r1")).isFalse();
+        assertThat(publishedBatches).singleElement().satisfies(batch -> {
+            assertThat(batch.aid()).isEqualTo("Ecreator");
+            assertThat(batch.payloadSaid()).isEqualTo("Esaid-7");
+            assertThat(batch.kelSequence()).isEqualTo("7");
+            // the other signer rides along, to get their own transaction with the same bytes
+            assertThat(batch.coSignatures()).containsExactly(
+                    new AttestedPublishBatch.CoSignature("Ecosigner", "Esaid-3", "3"));
+        });
+        PreparedPublishingSet view = service.get(ORG, prepared.setId()).get();
+        assertThat(view.signatures()).extracting(PreparedPublishingSet.Signature::aid).containsExactly("Ecreator", "Ecosigner");
+        assertThat(view.signatures()).extracting(PreparedPublishingSet.Signature::onChain).containsExactly(true, false);
+    }
+
+    @Test
+    void twoSignatures_creatorsClientPublish_isTold202Pending() {
+        PreparedPublishingSet prepared = prepareWithTwoSignatures();
+        anchored("cer-1", prepared, USER, "Ecreator", "7");
+
+        Either<ProblemDetail, List<AttestedPublishBatch>> result = service.consumeSigned(ORG, prepared.setId(), "cer-1",
+                "REPORT", List.of("r1"), USER);
+
+        assertThat(result.getLeft().getTitle()).isEqualTo(PublishingSetApi.PENDING_SIGNATURES);
+        assertThat(result.getLeft().getStatus()).isEqualTo(HttpStatus.ACCEPTED.value());
+        assertThat(result.getLeft().getDetail()).contains("1 of 2");
+    }
+
+    @Test
+    void singleSignature_anotherUser_stillCannotSignTheCreatorsSet() {
+        PreparedPublishingSet prepared = service.prepare(ORG, "REPORT", List.of("r1"), USER).get();
+        PublishingSetAttestationTargetProvider provider = new PublishingSetAttestationTargetProvider(service);
+
+        assertThat(provider.authorize(prepared.setId(), COSIGNER)).get()
+                .extracting(ProblemDetail::getTitle).isEqualTo(PublishingSetProblems.PUBLISHING_SET_FORBIDDEN);
+    }
+
+    @Test
+    void multiSignature_aCoSignerMaySignBeforeTheCreator_andTheirSignatureStartsTheLongWindow() {
+        PreparedPublishingSet prepared = prepareWithTwoSignatures();
+        PublishingSetAttestationTargetProvider provider = new PublishingSetAttestationTargetProvider(service);
+
+        assertThat(prepared.expiresAt()).isBefore(java.time.LocalDateTime.ofInstant(NOW, ZoneOffset.UTC).plusDays(7));
+        assertThat(provider.authorize(prepared.setId(), COSIGNER)).isEmpty();
+
+        anchored("cer-2", prepared, COSIGNER, "Ecosigner", "3");
+        service.publishOnAnchor("cer-2", prepared.setId(), COSIGNER);
+
+        assertThat(sets.get(prepared.setId()).getExpiresAt())
+                .isEqualTo(java.time.LocalDateTime.ofInstant(NOW, ZoneOffset.UTC).plusDays(7));
+    }
+
+    @Test
+    void anyOrder_theFirstSignerIsOnChain_evenWhenItIsNotTheCreator() {
+        PreparedPublishingSet prepared = prepareWithTwoSignatures();
+        anchored("cer-2", prepared, COSIGNER, "Ecosigner", "3");
+        anchored("cer-1", prepared, USER, "Ecreator", "7");
+
+        assertThat(service.publishOnAnchor("cer-2", prepared.setId(), COSIGNER)).isEmpty();
+        assertThat(sets.get(prepared.setId()).getState()).isEqualTo(PublishingSetState.PENDING_SIGNATURES);
+        assertThat(service.publishOnAnchor("cer-1", prepared.setId(), USER)).isEmpty();
+
+        assertThat(sets.get(prepared.setId()).getState()).isEqualTo(PublishingSetState.SIGNED);
+        assertThat(publishedBatches).singleElement().satisfies(batch -> {
+            assertThat(batch.aid()).isEqualTo("Ecosigner");
+            assertThat(batch.coSignatures()).extracting(AttestedPublishBatch.CoSignature::aid).containsExactly("Ecreator");
+        });
+        assertThat(service.get(ORG, prepared.setId()).get().signatures())
+                .extracting(PreparedPublishingSet.Signature::onChain).containsExactly(true, false);
+    }
+
+    @Test
+    void theCreatorNeedNotSign_twoOtherSignersComplete() {
+        PreparedPublishingSet prepared = prepareWithTwoSignatures();
+        anchored("cer-2", prepared, COSIGNER, "Ecosigner", "3");
+        anchored("cer-3", prepared, "user-3", "Ethird", "4");
+        service.publishOnAnchor("cer-2", prepared.setId(), COSIGNER);
+
+        assertThat(service.publishOnAnchor("cer-3", prepared.setId(), "user-3")).isEmpty();
+
+        assertThat(sets.get(prepared.setId()).getState()).isEqualTo(PublishingSetState.SIGNED);
+        assertThat(publishedBatches).singleElement().satisfies(batch -> assertThat(batch.aid()).isEqualTo("Ecosigner"));
+    }
+
+    @Test
+    void coSigner_canStartACeremonyOnThePendingSet_andGetsTheSameRoot() {
+        PreparedPublishingSet prepared = prepareWithTwoSignatures();
+        anchored("cer-1", prepared, USER, "Ecreator", "7");
+        service.publishOnAnchor("cer-1", prepared.setId(), USER);
+        PublishingSetAttestationTargetProvider provider = new PublishingSetAttestationTargetProvider(service);
+
+        assertThat(provider.authorize(prepared.setId(), COSIGNER)).isEmpty();
+        assertThat(provider.prepareDigest(prepared.setId(), "cer-2").get().digestQb64()).isEqualTo(prepared.root());
+    }
+
+    @Test
+    void theSamePerson_cannotCountTwice() {
+        PreparedPublishingSet prepared = prepareWithTwoSignatures();
+        anchored("cer-1", prepared, USER, "Ecreator", "7");
+        service.publishOnAnchor("cer-1", prepared.setId(), USER);
+        PublishingSetAttestationTargetProvider provider = new PublishingSetAttestationTargetProvider(service);
+
+        assertThat(provider.authorize(prepared.setId(), USER)).get()
+                .extracting(ProblemDetail::getTitle).isEqualTo(PublishingSetProblems.PUBLISHING_SET_ALREADY_SIGNED);
+    }
+
+    @Test
+    void twoUsersWithTheSameWallet_areOneSigner_andTheSecondSignatureRollsBack() {
+        PreparedPublishingSet prepared = prepareWithTwoSignatures();
+        anchored("cer-1", prepared, USER, "Eshared", "7");
+        anchored("cer-2", prepared, COSIGNER, "Eshared", "8");
+        service.publishOnAnchor("cer-1", prepared.setId(), USER);
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.publishOnAnchor("cer-2", prepared.setId(), COSIGNER))
+                .isInstanceOf(PublishingSetService.DuplicateSignerException.class);
+        assertThat(publishedBatches).isEmpty();
+    }
+
+    @Test
+    void pendingSignatures_listsTheSetForCoSigners_notForWhoAlreadySigned() {
+        PreparedPublishingSet prepared = prepareWithTwoSignatures();
+        // listed as soon as it is prepared, not only once the creator signed; never to the creator themselves
+        assertThat(service.pendingSignatures(ORG, "REPORT", COSIGNER)).extracting(PreparedPublishingSet::setId)
+                .containsExactly(prepared.setId());
+        assertThat(service.pendingSignatures(ORG, "REPORT", USER)).isEmpty();
+        anchored("cer-1", prepared, USER, "Ecreator", "7");
+        service.publishOnAnchor("cer-1", prepared.setId(), USER);
+
+        assertThat(service.pendingSignatures(ORG, "REPORT", COSIGNER)).extracting(PreparedPublishingSet::setId)
+                .containsExactly(prepared.setId());
+        assertThat(service.pendingSignatures(ORG, "REPORT", USER)).isEmpty();
+        assertThat(service.pendingSignatures("org-2", "REPORT", COSIGNER)).isEmpty();
+    }
+
+    @Test
+    void reject_byACoSigner_endsTheSession_andUnlocksTheRecords() {
+        PreparedPublishingSet prepared = prepareWithTwoSignatures();
+        anchored("cer-1", prepared, USER, "Ecreator", "7");
+        service.publishOnAnchor("cer-1", prepared.setId(), USER);
+
+        PreparedPublishingSet rejected = service.reject(ORG, prepared.setId(), COSIGNER).get();
+
+        assertThat(rejected.state()).isEqualTo(PublishingSetState.RELEASED);
+        assertThat(rejected.rejectedBy()).isEqualTo(COSIGNER);
+        assertThat(service.isLocked("REPORT", "r1")).isFalse();
+        assertThat(service.pendingSignatures(ORG, "REPORT", "user-3")).isEmpty();
+        assertThat(publishedBatches).isEmpty();
+    }
+
+    @Test
+    void reject_byTheCreator_isRefused_theyCancelInstead() {
+        PreparedPublishingSet prepared = prepareWithTwoSignatures();
+
+        assertThat(service.reject(ORG, prepared.setId(), USER).getLeft().getTitle())
+                .isEqualTo(PublishingSetProblems.PUBLISHING_SET_INVALID_STATE);
+    }
+
+    @Test
+    void release_byTheCreator_alsoWorksWhileWaitingForCoSigners() {
+        PreparedPublishingSet prepared = prepareWithTwoSignatures();
+        anchored("cer-1", prepared, USER, "Ecreator", "7");
+        service.publishOnAnchor("cer-1", prepared.setId(), USER);
+
+        assertThat(service.release(ORG, prepared.setId(), USER).get().state()).isEqualTo(PublishingSetState.RELEASED);
+        assertThat(service.isLocked("REPORT", "r1")).isFalse();
+    }
+
+    @Test
+    void recordsChangedWhileWaitingForCoSigners_failClosedForTheCoSigner() {
+        PreparedPublishingSet prepared = prepareWithTwoSignatures();
+        anchored("cer-1", prepared, USER, "Ecreator", "7");
+        service.publishOnAnchor("cer-1", prepared.setId(), USER);
+        reportContent.set("v2");
+
+        assertThat(service.publishOnAnchor("cer-2", prepared.setId(), COSIGNER)).get()
+                .extracting(ProblemDetail::getTitle).isEqualTo(PublishingSetProblems.ATTESTED_CONTENT_CHANGED);
         assertThat(publishedBatches).isEmpty();
     }
 

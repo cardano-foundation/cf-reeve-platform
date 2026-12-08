@@ -14,6 +14,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -26,6 +27,7 @@ import io.vavr.control.Either;
 import org.cardanofoundation.lob.app.reporting.dto.AttestedPublishReportRequest;
 import org.cardanofoundation.lob.app.reporting.dto.PublishingSetRequest;
 import org.cardanofoundation.lob.app.reporting.dto.ReportIdRequest;
+import org.cardanofoundation.lob.app.reporting.dto.SigningPolicyRequest;
 import org.cardanofoundation.lob.app.reporting.service.attestation.ReportAttestedPublishService;
 
 /**
@@ -78,6 +80,35 @@ public class ReportAttestedPublishController {
 
         return respond(attestedPublishService.publish(request.getOrganisationId(), request.getReportId(),
                 request.getPublishingSetId(), request.getAttestationCeremonyId()), HttpStatus.CREATED);
+    }
+
+    @Operation(summary = "Multi-signature: reports waiting for the current user's co-signature")
+    @GetMapping(value = "/pending-signatures", produces = APPLICATION_JSON_VALUE)
+    @PreAuthorize("@permissions.can(#organisationId, 'reports', 'attest')")
+    public ResponseEntity<?> pendingSignatures(@RequestParam("organisationId") String organisationId) {
+        return respond(attestedPublishService.pendingSignatures(organisationId), HttpStatus.OK);
+    }
+
+    @Operation(summary = "Multi-signature: a co-signer rejects; the session ends and the report is unlocked")
+    @PostMapping(value = "/reject", produces = APPLICATION_JSON_VALUE, consumes = APPLICATION_JSON_VALUE)
+    @PreAuthorize("@permissions.can(#request?.organisationId, 'reports', 'attest')")
+    public ResponseEntity<?> reject(@Valid @RequestBody PublishingSetRequest request) {
+        return respond(attestedPublishService.reject(request.getOrganisationId(), request.getPublishingSetId()), HttpStatus.OK);
+    }
+
+    @Operation(summary = "Multi-signature: signatures required before an attested report is published")
+    @GetMapping(value = "/signing-policy", produces = APPLICATION_JSON_VALUE)
+    @PreAuthorize("@permissions.can(#organisationId, 'attestation_settings', 'view')")
+    public ResponseEntity<?> signingPolicy(@RequestParam("organisationId") String organisationId) {
+        return respond(attestedPublishService.signingPolicy(organisationId), HttpStatus.OK);
+    }
+
+    @Operation(summary = "Multi-signature: set how many signatures an attested report needs (organisation admin)")
+    @PutMapping(value = "/signing-policy", produces = APPLICATION_JSON_VALUE, consumes = APPLICATION_JSON_VALUE)
+    @PreAuthorize("@permissions.can(#request?.organisationId, 'attestation_settings', 'edit')")
+    public ResponseEntity<?> updateSigningPolicy(@Valid @RequestBody SigningPolicyRequest request) {
+        return respond(attestedPublishService.updateSigningPolicy(request.getOrganisationId(),
+                request.getRequiredSignatures()), HttpStatus.OK);
     }
 
     private static ResponseEntity<?> respond(Either<ProblemDetail, ?> result, HttpStatus success) {
