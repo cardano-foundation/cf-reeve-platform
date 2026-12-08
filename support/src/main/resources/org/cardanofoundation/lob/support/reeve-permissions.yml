@@ -50,6 +50,9 @@ lob:
       - name: attestation_settings
         modules: [transactions, reporting, funding]
         actions: [view, edit]
+      - name: vlei_wallet
+        modules: [transactions, reporting, funding, document_vault]
+        actions: [use]
       - name: netsuite_configuration
         modules: [transactions]
         actions: [view, create, edit]

@@ -238,7 +238,8 @@
               "reports:publish",
               "reports:reject",
               "reports:attest",
-              "attestation_settings:view"
+              "attestation_settings:view",
+              "vlei_wallet:use"
             ]
           }
         }
@@ -288,7 +289,8 @@
         "composites": {
           "client": {
             "reeve-api": [
-              "document_vault:publish"
+              "document_vault:publish",
+              "vlei_wallet:use"
             ]
           }
         }
@@ -797,6 +799,12 @@
         {
           "name": "attestation_settings:edit",
           "description": "edit on attestation_settings (transactions, reporting, funding)",
+          "composite": false,
+          "clientRole": true
+        },
+        {
+          "name": "vlei_wallet:use",
+          "description": "use on vlei_wallet (transactions, reporting, funding, document_vault)",
           "composite": false,
           "clientRole": true
         },
