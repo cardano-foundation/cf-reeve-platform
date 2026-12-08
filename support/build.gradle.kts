@@ -1,4 +1,4 @@
-val springBootSecurity: String by project
+val springBootSecurity = project.property("springBootSecurity") as String
 
 dependencies {
     implementation("com.fasterxml.jackson.core:jackson-core")
