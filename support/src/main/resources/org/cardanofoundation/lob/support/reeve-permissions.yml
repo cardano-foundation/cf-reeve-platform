@@ -28,7 +28,7 @@ lob:
         actions: [view, dashboard_view, dashboard_create, dashboard_edit, search_view]
       - name: reports
         modules: [reporting]
-        actions: [view, create, edit, delete, preview, publish, publish_view, reject]
+        actions: [view, create, edit, delete, preview, publish, publish_view, reject, attest]
       - name: report_templates
         modules: [reporting]
         actions: [view, create, edit, delete]
@@ -46,6 +46,9 @@ lob:
       - name: organization
         actions: [view]
       - name: organization_details
+        actions: [view, edit]
+      - name: attestation_settings
+        modules: [transactions, reporting, funding]
         actions: [view, edit]
       - name: netsuite_configuration
         modules: [transactions]
