@@ -274,8 +274,8 @@ class AttestedReportRoundTripTest {
         assertThat(text(attest, "i")).isEqualTo(COSIGNER_AID);
         assertThat(text(attest, "s")).isEqualTo("5");
         // the same third-party check as the report tx, from this transaction alone (+ the co-signer's KEL)
-        assertThat(remotesign.anchorRequestKed(text(attest, "i"), "1447", cip170Digest(bytes1447)).get("d"))
-                .isEqualTo(text(attest, "d"));
+        assertThat(remotesign.anchorRequestKed(text(attest, "i"), "1447", cip170Digest(bytes1447)))
+                .containsEntry("d", text(attest, "d"));
         assertThat(copy.getAttestation().coSignatures()).isEmpty();
         assertThat(copy.getL1SubmissionData()).get().extracting(l1 -> l1.getPublishStatus().orElseThrow())
                 .isEqualTo(org.cardanofoundation.lob.app.blockchain_publisher.domain.core.BlockchainPublishStatus.STORED);
@@ -382,7 +382,7 @@ class AttestedReportRoundTripTest {
     }
 
     @Test
-    void plainReport_stillValidatesAgainstTheWidenedSchema() throws Exception {
+    void plainReport_stillValidatesAgainstTheWidenedSchema() {
         JsonSchemaMetadataChecker checker = new JsonSchemaMetadataChecker(new ObjectMapper());
         checker.setMetadataSchemaResource(new ClassPathResource("api3_lob_blockchain_transaction_metadata_schema.json"));
         checker.setEnableChecker(true);

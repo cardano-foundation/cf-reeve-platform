@@ -6,6 +6,8 @@ import java.util.Map;
 
 import lombok.extern.slf4j.Slf4j;
 
+import org.springframework.lang.Nullable;
+
 import com.bloxbean.cardano.client.metadata.MetadataBuilder;
 import com.bloxbean.cardano.client.metadata.MetadataMap;
 
@@ -58,7 +60,7 @@ public final class ReportManifest {
                          String dataMode,
                          long reportVer,
                          short period,
-                         String reportStandard,
+                         @Nullable String reportStandard,
                          Map<String, Object> reportData) {
     }
 
@@ -66,7 +68,7 @@ public final class ReportManifest {
         MetadataMap globalMetadataMap = MetadataBuilder.createMap();
         globalMetadataMap.put("metadata", metadataHeader);
         globalMetadataMap.put("org", orgSection);
-        globalMetadataMap.put("type", "REPORT");
+        globalMetadataMap.put("type", MODULE);
         globalMetadataMap.put("subType", fields.reportTemplateType());
         globalMetadataMap.put("interval", fields.intervalType());
         globalMetadataMap.put("year", String.valueOf(fields.year()));
@@ -170,13 +172,13 @@ public final class ReportManifest {
         return BigInteger.ZERO;
     }
 
-    private static String toLowerSnakeCase(String input) {
+    private static @Nullable String toLowerSnakeCase(@Nullable String input) {
         if (input == null || input.isEmpty()) return input;
 
         return input
                 .replaceAll("([a-z])([A-Z])", "$1_$2")
                 .replaceAll("([A-Z])([A-Z][a-z])", "$1_$2")
-                .replaceAll(" ", "_")
+                .replace(" ", "_")
                 .toLowerCase();
     }
 }

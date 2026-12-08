@@ -121,15 +121,15 @@ class PublishingSetPersistenceIntegrationTest {
     @Test
     void theDatabaseRefusesASecondActiveLockOnTheSameRecord() {
         PublishingSetService service = service();
-        String record = UUID.randomUUID().toString();
-        PreparedPublishingSet prepared = service.prepare("org-1", "REPORT", List.of(record), "user-1").get();
+        String recordId = UUID.randomUUID().toString();
+        PreparedPublishingSet prepared = service.prepare("org-1", "REPORT", List.of(recordId), "user-1").get();
 
         // bypass the service's pre-check, as a concurrent pod racing the same click would
         PublishingSetRecordLockEntity second = new PublishingSetRecordLockEntity();
         second.setId(UUID.randomUUID().toString());
         second.setSetId(prepared.setId());
         second.setModule("REPORT");
-        second.setRecordId(record);
+        second.setRecordId(recordId);
         second.setActive(true);
 
         assertThatThrownBy(() -> lockRepository.saveAndFlush(second)).isInstanceOf(DataIntegrityViolationException.class);
@@ -138,11 +138,11 @@ class PublishingSetPersistenceIntegrationTest {
     @Test
     void aReleasedLockDoesNotBlockTheNextSet() {
         PublishingSetService service = service();
-        String record = UUID.randomUUID().toString();
-        PreparedPublishingSet first = service.prepare("org-1", "REPORT", List.of(record), "user-1").get();
+        String recordId = UUID.randomUUID().toString();
+        PreparedPublishingSet first = service.prepare("org-1", "REPORT", List.of(recordId), "user-1").get();
         service.release("org-1", first.setId(), "user-1");
 
-        Either<ProblemDetail, PreparedPublishingSet> second = service.prepare("org-1", "REPORT", List.of(record), "user-1");
+        Either<ProblemDetail, PreparedPublishingSet> second = service.prepare("org-1", "REPORT", List.of(recordId), "user-1");
 
         assertThat(second.isRight()).isTrue();
         entityManager.flush();

@@ -176,7 +176,7 @@ public class PublishingSetService implements PublishingSetApi {
         set.setMetadataLabel(metadataLabel);
         set.setCreatedBy(userId);
         set.setSubmittedAt(LocalDateTime.ofInstant(submittedAt, ZoneOffset.UTC));
-        set.setRequiredSignatures(signingPolicy(organisationId, module).requiredSignatures());
+        set.setRequiredSignatures(requiredSignatures(organisationId, module));
         set.setExpiresAt(now.plus(setTtl));
         for (int i = 0; i < batches.size(); i++) {
             PublishingSetBatchEntity batch = new PublishingSetBatchEntity();
@@ -219,7 +219,7 @@ public class PublishingSetService implements PublishingSetApi {
     public Either<ProblemDetail, PreparedPublishingSet> get(String organisationId, String setId) {
         return setRepository.findByIdAndOrganisationId(setId, organisationId)
                 .<Either<ProblemDetail, PreparedPublishingSet>>map(set -> Either.right(toView(set)))
-                .orElseGet(() -> Either.left(PublishingSetProblems.notFound("No publishing set %s.".formatted(setId))));
+                .orElseGet(() -> Either.left(setNotFound(setId)));
     }
 
     @Override
@@ -227,7 +227,7 @@ public class PublishingSetService implements PublishingSetApi {
         Optional<PublishingSetEntity> found = setRepository.findByIdForUpdate(setId)
                 .filter(s -> s.getOrganisationId().equals(organisationId));
         if (found.isEmpty()) {
-            return Either.left(PublishingSetProblems.notFound("No publishing set %s.".formatted(setId)));
+            return Either.left(setNotFound(setId));
         }
         PublishingSetEntity set = found.get();
         if (set.getState() == PublishingSetState.RELEASED) {
@@ -239,7 +239,7 @@ public class PublishingSetService implements PublishingSetApi {
         }
         // Only the creator can cancel their session; an administrator cancel is a follow-up.
         if (!set.getCreatedBy().equals(userId)) {
-            return Either.left(forbidden("Publishing set %s was prepared by another user.".formatted(setId)));
+            return Either.left(preparedByAnotherUser(setId));
         }
         doRelease(set);
         log.info("Publishing set {} cancelled by its creator", setId);
@@ -257,7 +257,7 @@ public class PublishingSetService implements PublishingSetApi {
         Optional<PublishingSetEntity> found = setRepository.findByIdForUpdate(setId)
                 .filter(s -> s.getOrganisationId().equals(organisationId));
         if (found.isEmpty()) {
-            return Either.left(PublishingSetProblems.notFound("No publishing set %s.".formatted(setId)));
+            return Either.left(setNotFound(setId));
         }
         PublishingSetEntity set = found.get();
         if (set.getRequiredSignatures() > 1 || set.getState() != PublishingSetState.PREPARED
@@ -276,7 +276,7 @@ public class PublishingSetService implements PublishingSetApi {
         Optional<PublishingSetEntity> found = setRepository.findByIdForUpdate(setId)
                 .filter(s -> s.getOrganisationId().equals(organisationId));
         if (found.isEmpty()) {
-            return Either.left(PublishingSetProblems.notFound("No publishing set %s.".formatted(setId)));
+            return Either.left(setNotFound(setId));
         }
         PublishingSetEntity set = found.get();
         if (!set.getState().isOpen()) {
@@ -345,7 +345,7 @@ public class PublishingSetService implements PublishingSetApi {
         Optional<PublishingSetEntity> found = setRepository.findByIdForUpdate(setId)
                 .filter(s -> s.getOrganisationId().equals(organisationId));
         if (found.isEmpty()) {
-            return Either.left(PublishingSetProblems.notFound("No publishing set %s.".formatted(setId)));
+            return Either.left(setNotFound(setId));
         }
         PublishingSetEntity set = found.get();
         Optional<ProblemDetail> notSignable = checkSignable(set, userId);
@@ -444,7 +444,7 @@ public class PublishingSetService implements PublishingSetApi {
     public Optional<ProblemDetail> publishOnAnchor(String ceremonyId, String setId, String userId) {
         Optional<PublishingSetEntity> found = setRepository.findById(setId);
         if (found.isEmpty()) {
-            return Optional.of(PublishingSetProblems.notFound("No publishing set %s.".formatted(setId)));
+            return Optional.of(setNotFound(setId));
         }
         PublishingSetEntity set = found.get();
         if (set.getState() == PublishingSetState.SIGNED) {
@@ -484,11 +484,14 @@ public class PublishingSetService implements PublishingSetApi {
     @Override
     @Transactional(readOnly = true)
     public SigningPolicy signingPolicy(String organisationId, String module) {
-        int required = policyRepository.findById(new PublishingSetPolicyEntity.Key(organisationId, module))
+        return new SigningPolicy(organisationId, module, requiredSignatures(organisationId, module));
+    }
+
+    /** The organisation's policy for the module; 1 (a single signature) when it has none. */
+    private int requiredSignatures(String organisationId, String module) {
+        return policyRepository.findById(new PublishingSetPolicyEntity.Key(organisationId, module))
                 .map(PublishingSetPolicyEntity::getRequiredSignatures)
                 .orElse(1);
-
-        return new SigningPolicy(organisationId, module, required);
     }
 
     @Override
@@ -548,7 +551,7 @@ public class PublishingSetService implements PublishingSetApi {
     Optional<ProblemDetail> authorizeSigning(String setId, String userId) {
         Optional<PublishingSetEntity> found = setRepository.findById(setId);
         if (found.isEmpty()) {
-            return Optional.of(PublishingSetProblems.notFound("No publishing set %s.".formatted(setId)));
+            return Optional.of(setNotFound(setId));
         }
         PublishingSetEntity set = found.get();
         Optional<ProblemDetail> notSignable = checkSignable(set, userId);
@@ -582,7 +585,7 @@ public class PublishingSetService implements PublishingSetApi {
                     "Publishing set %s expired at %s.".formatted(set.getId(), set.getExpiresAt())));
         }
         if (set.getRequiredSignatures() <= 1 && !set.getCreatedBy().equals(userId)) {
-            return Optional.of(forbidden("Publishing set %s was prepared by another user.".formatted(set.getId())));
+            return Optional.of(preparedByAnotherUser(set.getId()));
         }
         if (signatureRepository.findBySetIdOrderBySignedAtAsc(set.getId()).stream()
                 .anyMatch(s -> s.getUserId().equals(userId))) {
@@ -766,5 +769,13 @@ public class PublishingSetService implements PublishingSetApi {
         public RecordsLockedException(String module, List<String> recordIds, Throwable cause) {
             super("%s records %s were locked by a concurrent publishing set".formatted(module, recordIds), cause);
         }
+    }
+
+    private static ProblemDetail setNotFound(String setId) {
+        return PublishingSetProblems.notFound("No publishing set %s.".formatted(setId));
+    }
+
+    private static ProblemDetail preparedByAnotherUser(String setId) {
+        return forbidden("Publishing set %s was prepared by another user.".formatted(setId));
     }
 }
