@@ -97,7 +97,7 @@ testing locally, so the address you monitor is one that actually holds UTXOs.
 ### Usage — real network (preprod / mainnet)
 
 Set the network profile and the allow-list in the environment (or in the matching
-`application-<profile>.properties`; profiles are `preprod`, `mainnet`, `preview`, `devnet`,
+`application-<profile>.properties`; profiles are `preprod`, `mainnet`, `preview`,
 `dev--yaci-dev-kit`, and the default in `application.properties` is `dev--preprod`):
 
 ```bash
