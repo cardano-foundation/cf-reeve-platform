@@ -15,6 +15,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.ProblemDetail;
 import org.springframework.stereotype.Service;
 
@@ -28,6 +29,7 @@ import io.vavr.control.Either;
 import org.cardanofoundation.lob.app.keri_attestation.config.KeriAttestationClient;
 import org.cardanofoundation.lob.app.keri_attestation.config.KeriAttestationProperties;
 import org.cardanofoundation.lob.app.keri_attestation.domain.core.AttestationDigest;
+import org.cardanofoundation.lob.app.keri_attestation.domain.core.AttestationTimedOutEvent;
 import org.cardanofoundation.lob.app.keri_attestation.domain.core.CeremonyState;
 import org.cardanofoundation.lob.app.keri_attestation.domain.entity.KeriAttestationCeremonyEntity;
 import org.cardanofoundation.lob.app.keri_attestation.domain.entity.KeriIdentityLinkEntity;
@@ -83,6 +85,7 @@ public class KeriAttestService {
     private final KeriAttestationProperties properties;
     private final KeriOobiService oobiService;
     private final KelAnchorVerifier anchorVerifier;
+    private final ApplicationEventPublisher eventPublisher;
 
     /**
      * Orchestrates the ATTEST step end-to-end, SYNCHRONOUSLY, for a single controller call: {@link
@@ -149,8 +152,13 @@ public class KeriAttestService {
                 properties.remotesignTimeout(), preexistingRefs,
                 answersRemotesignRequest(sent.get().requestExnSaid(), wallet.aid()));
         if (ref.isEmpty()) {
-            return failAttest(ceremonyId, generation, KeriAttestationProblems.KERI_WALLET_TIMEOUT,
+            Either<ProblemDetail, CeremonyView> failed = failAttest(ceremonyId, generation,
+                    KeriAttestationProblems.KERI_WALLET_TIMEOUT,
                     "Timed out waiting for the wallet's remotesign ref." + walletDeliveryHint());
+            // The target's owner releases what it held for this signature (e.g. a publishing set).
+            eventPublisher.publishEvent(new AttestationTimedOutEvent(ceremonyId, ceremony.getTargetType(),
+                    ceremony.getTargetId(), ceremony.getOrganisationId(), userId));
+            return failed;
         }
         log.info("remotesign ref received {}", ref.get().exnSaid());
 

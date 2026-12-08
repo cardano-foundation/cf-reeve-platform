@@ -33,6 +33,7 @@ import org.cardanofoundation.lob.app.keri_attestation.service.AttestationTargetP
 import org.cardanofoundation.lob.app.organisation.OrganisationPublicApiIF;
 import org.cardanofoundation.lob.app.organisation.domain.entity.Organisation;
 import org.cardanofoundation.lob.app.support.security.KeycloakSecurityHelper;
+import org.cardanofoundation.lob.app.support.security.access.PermissionChecker;
 
 /**
  * The {@code DOCUMENT} implementation of {@link AttestationTargetProvider}.
@@ -65,6 +66,7 @@ public class DocumentAttestationTargetProvider implements AttestationTargetProvi
     private final Cip170MetadataFactory cip170MetadataFactory;
     private final DocumentAttestationFreezeRepository freezeRepository;
     private final KeycloakSecurityHelper securityHelper;
+    private final PermissionChecker permissions;
     private final Clock clock;
     private final int metadataLabel;
 
@@ -75,8 +77,11 @@ public class DocumentAttestationTargetProvider implements AttestationTargetProvi
 
     @Override
     public Optional<ProblemDetail> authorize(String targetId, String userId) {
+        // The wallet endpoints only need vlei_wallet:use; attesting a document is publishing it.
         return vaultDocumentService.loadForAttestation(targetId, userId)
-                .fold(Optional::of, document -> Optional.empty());
+                .fold(Optional::of, document -> permissions.can(document.getOrganisationId(), "document_vault", "publish")
+                        ? Optional.empty()
+                        : Optional.of(VaultProblems.attestNotAllowed(targetId)));
     }
 
     @Override

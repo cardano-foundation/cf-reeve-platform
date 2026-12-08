@@ -14,12 +14,13 @@ import org.cardanofoundation.lob.app.keri_attestation.domain.request.StepRetryRe
 
 /**
  * Module tests run without method security, so a live 403 test here would pass whatever the annotation said.
- * What this pins is the expression on every endpoint: all of them either anchor on-chain or feed a ceremony that
- * will, so they need the same permission as publishing a document.
+ * What this pins is the expression on every endpoint: they are shared by every module that attests (documents,
+ * reports), so they need vlei_wallet:use. Which record may be signed is checked per module when a ceremony targets
+ * it (document_vault:publish for a document, reports:attest for a report).
  */
 class KeriAttestationControllerSecurityTest {
 
-    private static final String PUBLISH = "@permissions.can(#organisationId, 'document_vault', 'publish')";
+    private static final String PUBLISH = "@permissions.can(#organisationId, 'vlei_wallet', 'use')";
 
     @Test
     void identityIsRoleGated() throws NoSuchMethodException {

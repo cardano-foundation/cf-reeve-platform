@@ -59,6 +59,8 @@ class CeremonyServiceTest {
     @Mock
     private KeriAttestationCeremonyRepository ceremonyRepository;
     @Mock
+    private org.springframework.context.ApplicationEventPublisher eventPublisher;
+    @Mock
     private KeriIdentityLinkRepository identityLinkRepository;
     @Mock
     private AttestationTargetProviderRegistry targetProviderRegistry;
@@ -69,7 +71,8 @@ class CeremonyServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new CeremonyService(ceremonyRepository, identityLinkRepository, properties, targetProviderRegistry);
+        service = new CeremonyService(ceremonyRepository, identityLinkRepository, properties, targetProviderRegistry,
+                eventPublisher);
         // Not every test needs the active-ceremony count stubbed (only create() reads it); STRICT_STUBS
         // would otherwise flag it as unnecessary in every other test.
         lenient().when(ceremonyRepository.countByUserIdAndStateNotIn(anyString(), any())).thenReturn(0L);
@@ -1000,4 +1003,37 @@ class CeremonyServiceTest {
         verifyNoInteractions(identityLinkRepository);
     }
 
+
+    @Test
+    void completeStep_toAttestAnchored_announcesItForServerSideCompletion() {
+        KeriAttestationCeremonyEntity ceremony = new KeriAttestationCeremonyEntity();
+        ceremony.setId("cer-anchored");
+        ceremony.setUserId("user-1");
+        ceremony.setOrganisationId("org-1");
+        ceremony.setTargetType("PUBLISHING_SET");
+        ceremony.setTargetId("set-1");
+        ceremony.setState(CeremonyState.ATTEST_REQUESTED);
+        ceremony.setAttemptGeneration(2);
+        org.mockito.Mockito.when(ceremonyRepository.findByIdForUpdate("cer-anchored")).thenReturn(java.util.Optional.of(ceremony));
+
+        boolean completed = service.completeStep("cer-anchored", 2, CeremonyState.ATTEST_REQUESTED,
+                CeremonyState.ATTEST_ANCHORED, c -> { });
+
+        org.assertj.core.api.Assertions.assertThat(completed).isTrue();
+        org.mockito.Mockito.verify(eventPublisher).publishEvent(new org.cardanofoundation.lob.app.keri_attestation.domain.core.AttestationAnchoredEvent(
+                "cer-anchored", "PUBLISHING_SET", "set-1", "org-1", "user-1"));
+    }
+
+    @Test
+    void completeStep_toOtherStates_announcesNothing() {
+        KeriAttestationCeremonyEntity ceremony = new KeriAttestationCeremonyEntity();
+        ceremony.setId("cer-cred");
+        ceremony.setState(CeremonyState.CREDENTIAL_REQUESTED);
+        ceremony.setAttemptGeneration(0);
+        org.mockito.Mockito.when(ceremonyRepository.findByIdForUpdate("cer-cred")).thenReturn(java.util.Optional.of(ceremony));
+
+        service.completeStep("cer-cred", 0, CeremonyState.CREDENTIAL_REQUESTED, CeremonyState.CREDENTIAL_RECEIVED, c -> { });
+
+        org.mockito.Mockito.verifyNoInteractions(eventPublisher);
+    }
 }

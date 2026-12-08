@@ -66,6 +66,12 @@ public final class VaultProblems {
         return of(HttpStatus.FORBIDDEN, USER_NOT_IN_ORGANISATION, detail);
     }
 
+    /** The user may use the vLEI wallet, but not publish (and so attest) documents of this organisation. */
+    public static ProblemDetail attestNotAllowed(String documentId) {
+        return of(HttpStatus.FORBIDDEN, "DOCUMENT_ATTEST_NOT_ALLOWED",
+                "You are not allowed to publish and attest document %s.".formatted(documentId));
+    }
+
     public static ProblemDetail of403NotOrgMember(String organisationId) {
         return forbidden("Current user is not a member of organisation %s.".formatted(organisationId));
     }

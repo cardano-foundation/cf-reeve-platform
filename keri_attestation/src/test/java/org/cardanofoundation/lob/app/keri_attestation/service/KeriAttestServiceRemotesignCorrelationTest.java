@@ -81,6 +81,8 @@ class KeriAttestServiceRemotesignCorrelationTest {
             List.of("/remotesign/ixn/ref", "/exn/remotesign/ixn/ref");
 
     @Mock
+    private org.springframework.context.ApplicationEventPublisher eventPublisher;
+    @Mock
     private SignifyClient client;
     @Mock
     private KeriAttestationClient keriClient;
@@ -125,7 +127,7 @@ class KeriAttestServiceRemotesignCorrelationTest {
 
         service = new KeriAttestService(keriClient, agentService, kedFactory, providerRegistry, correlator,
                 ceremonyService, identityLinkRepository, properties(), oobiService,
-                new KelAnchorVerifier(keriClient));
+                new KelAnchorVerifier(keriClient), eventPublisher);
     }
 
     private static KeriAttestationProperties properties() {

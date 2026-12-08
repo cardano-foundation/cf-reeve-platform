@@ -11,6 +11,9 @@ dependencies {
     implementation(project(":organisation"))
     implementation(project(":support"))
     implementation(project(":accounting_reporting_core"))
+    // vLEI Publish & Attest: PublishingSetModule SPI + PublishingSetApi (reached via ObjectProvider, so
+    // reporting keeps working with lob.keri-attestation.enabled=false).
+    implementation(project(":keri_attestation"))
 
     implementation("com.opencsv:opencsv:$openCsvVersion")
     testImplementation("org.springframework.boot:spring-boot-starter-data-jpa")

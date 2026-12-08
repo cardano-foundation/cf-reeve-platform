@@ -22,6 +22,7 @@ import java.util.List;
 import java.util.Optional;
 
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 
 import io.vavr.control.Either;
@@ -76,6 +77,8 @@ class ReportingServiceTest {
     private AuthenticationUserService authenticationUserService;
     @Mock
     private ApplicationEventPublisher applicationEventPublisher;
+    @Mock
+    private org.cardanofoundation.lob.app.reporting.service.attestation.ReportPublishingLockGuard reportPublishingLockGuard;
 
     @InjectMocks
     private ReportingService reportingService;
@@ -846,6 +849,22 @@ class ReportingServiceTest {
         assertTrue(reportEntity.isLedgerDispatchApproved());
         assertEquals("user@example.com", reportEntity.getPublishedBy());
         verify(applicationEventPublisher).publishEvent(any(PublishReportEvent.class));
+    }
+
+    @Test
+    void publish_reportAwaitingVleiSignature_isRefusedAndNothingIsEmitted() {
+        ReportIdRequest request = ReportIdRequest.builder().organisationId("org123").reportId("abc").build();
+        reportEntity.setReadyToPublish(true);
+        ProblemDetail locked = ProblemDetail.forStatus(HttpStatus.CONFLICT);
+        locked.setTitle("REPORT_LOCKED_FOR_ATTESTATION");
+        when(reportRepository.findByOrganisationIdAndId("org123", "abc")).thenReturn(Optional.of(reportEntity));
+        when(reportPublishingLockGuard.checkNotLocked(any())).thenReturn(Optional.of(locked));
+
+        Either<ProblemDetail, ReportResponseDto> result = reportingService.publish(request);
+
+        assertEquals("REPORT_LOCKED_FOR_ATTESTATION", result.getLeft().getTitle());
+        assertFalse(reportEntity.isLedgerDispatchApproved());
+        verify(applicationEventPublisher, never()).publishEvent(any());
     }
 
 }

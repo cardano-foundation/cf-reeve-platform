@@ -98,6 +98,8 @@ class KeriAttestServiceTest {
             List.of("/remotesign/ixn/ref", "/exn/remotesign/ixn/ref");
 
     @Mock
+    private org.springframework.context.ApplicationEventPublisher eventPublisher;
+    @Mock
     private SignifyClient client;
     @Mock
     private KeriAttestationClient keriClient;
@@ -149,7 +151,7 @@ class KeriAttestServiceTest {
         // so the KEL stubs below still drive it and the seal logic stays under test.
         service = new KeriAttestService(keriClient, agentService, kedFactory, providerRegistry, correlator,
                 ceremonyService, identityLinkRepository, properties(), oobiService,
-                new KelAnchorVerifier(keriClient));
+                new KelAnchorVerifier(keriClient), eventPublisher);
     }
 
     private static KeriAttestationProperties properties() {
@@ -683,6 +685,9 @@ class KeriAttestServiceTest {
                 argThat(detail -> detail.startsWith("Timed out waiting for the wallet's remotesign ref.")
                         && detail.contains(AGENT_PREFIX)));
         verify(ceremonyService, never()).completeStep(any(), anyInt(), any(), any(), any());
+        // The target's owner is told, so it can release what it held for the signature (LOB-2501).
+        verify(eventPublisher).publishEvent(new org.cardanofoundation.lob.app.keri_attestation.domain.core.AttestationTimedOutEvent(
+                CEREMONY_ID, TARGET_TYPE, TARGET_ID, ceremony.getOrganisationId(), USER_ID));
     }
 
     @Test

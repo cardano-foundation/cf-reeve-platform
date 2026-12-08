@@ -69,6 +69,33 @@ public final class L1MetadataSections {
     }
 
     /**
+     * The {@code metadata} section of one publish batch of an attested publishing set (vLEI epic).
+     *
+     * <p>Like {@link #attestableMetadataSection} it carries nothing decided at dispatch, so the API tier
+     * can freeze the manifest when the user clicks Publish &amp; Attest. It also carries what the signer
+     * is vouching for beyond the records themselves: which module, when it was submitted, and which set
+     * the batch belongs to (so an indexer can group the K transactions of one signature).
+     *
+     * <p><strong>PROVISIONAL</strong> field names, pending LOB-2457-INDEXER-metadata-version.
+     *
+     * @param lei the organisation's LEI; omitted while organisations have no LEI (LOB-2457-BE-signer-validation)
+     */
+    public static MetadataMap attestedSetMetadataSection(String version, String module, Instant submittedAt,
+                                                         String setId, String lei) {
+        MetadataMap metadataMap = MetadataBuilder.createMap();
+
+        metadataMap.put("version", version);
+        metadataMap.put("module", module);
+        metadataMap.put("submitted_at", DateTimeFormatter.ISO_INSTANT.format(submittedAt));
+        metadataMap.put("set_id", setId);
+        if (lei != null) {
+            metadataMap.put("lei", lei);
+        }
+
+        return metadataMap;
+    }
+
+    /**
      * The {@code org} section. Callers pass the organisation's fields rather than an entity, because
      * the two entity shapes in play differ: documents and reports resolve an organisation through
      * {@code OrganisationPublicApi}, while transactions and spending events read an embedded value

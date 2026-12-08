@@ -1,0 +1,120 @@
+package org.cardanofoundation.lob.app.reporting.service.attestation;
+
+import java.util.List;
+
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ProblemDetail;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import io.vavr.control.Either;
+
+import org.cardanofoundation.lob.app.blockchain_common.domain.events.AttestedPublishBatch;
+import org.cardanofoundation.lob.app.blockchain_common.service_assistance.ReportManifest;
+import org.cardanofoundation.lob.app.keri_attestation.publishing_set.PreparedPublishingSet;
+import org.cardanofoundation.lob.app.keri_attestation.publishing_set.PublishingSetApi;
+import org.cardanofoundation.lob.app.keri_attestation.publishing_set.PublishingSetState;
+import org.cardanofoundation.lob.app.reporting.dto.ReportResponseDto;
+import org.cardanofoundation.lob.app.reporting.mapper.ReportMapper;
+import org.cardanofoundation.lob.app.reporting.model.entity.ReportEntity;
+import org.cardanofoundation.lob.app.reporting.repository.ReportingRepository;
+import org.cardanofoundation.lob.app.support.security.KeycloakSecurityHelper;
+
+/**
+ * Publish &amp; Attest for one report (vLEI epic, phase 1, single signer):
+ * <ol>
+ *   <li>{@link #prepare}: the report is locked and frozen into a publishing set (K = 1); the modal shows
+ *       the root.</li>
+ *   <li>The frontend runs the existing KERI ceremony on {@code PUBLISHING_SET/<setId>}; the wallet
+ *       anchors the root.</li>
+ *   <li>{@link #publish}: row lock, the same checks as a plain publish, then the set is consumed (records
+ *       unchanged + ceremony valid) and the report is published with its attested batch on the event.</li>
+ * </ol>
+ * Unattested publishing ({@code ReportingService#publish}) is untouched (decision D6).
+ */
+@Slf4j
+@Service
+@Transactional
+@RequiredArgsConstructor
+public class ReportAttestedPublishService {
+
+    public static final String ATTESTATION_UNAVAILABLE = "ATTESTATION_UNAVAILABLE";
+
+    private final ReportingRepository reportRepository;
+    private final ReportMapper reportMapper;
+    private final KeycloakSecurityHelper securityHelper;
+    private final ReportAttestedPublisher reportAttestedPublisher;
+    private final ObjectProvider<PublishingSetApi> publishingSetApiProvider;
+
+    public Either<ProblemDetail, PreparedPublishingSet> prepare(String organisationId, String reportId) {
+        return api().flatMap(api -> api.prepare(organisationId, ReportManifest.MODULE, List.of(reportId),
+                securityHelper.getCurrentUserId()));
+    }
+
+    @Transactional(readOnly = true)
+    public Either<ProblemDetail, PreparedPublishingSet> get(String organisationId, String publishingSetId) {
+        return api().flatMap(api -> api.get(organisationId, publishingSetId));
+    }
+
+    public Either<ProblemDetail, PreparedPublishingSet> release(String organisationId, String publishingSetId) {
+        return api().flatMap(api -> api.release(organisationId, publishingSetId, securityHelper.getCurrentUserId()));
+    }
+
+    /**
+     * Client fallback. Normally the set is already published server-side the moment the wallet
+     * anchors (PublishingSetAnchoredListener); this covers the case where that could not complete, and
+     * answers success when it already did.
+     */
+    public Either<ProblemDetail, ReportResponseDto> publish(String organisationId, String reportId,
+                                                            String publishingSetId, String attestationCeremonyId) {
+        Either<ProblemDetail, PublishingSetApi> apiE = api();
+        if (apiE.isLeft()) {
+            return Either.left(apiE.getLeft());
+        }
+        PublishingSetApi publishingSets = apiE.get();
+
+        Either<ProblemDetail, PreparedPublishingSet> set = publishingSets.get(organisationId, publishingSetId);
+        if (set.isRight() && set.get().state() == PublishingSetState.SIGNED) {
+            return reportRepository.findByOrganisationIdAndId(organisationId, reportId)
+                    .filter(ReportEntity::isLedgerDispatchApproved)
+                    .<Either<ProblemDetail, ReportResponseDto>>map(report -> Either.right(reportMapper.toResponseDto(report)))
+                    .orElseGet(() -> Either.left(ReportAttestedPublisher.problem(HttpStatus.CONFLICT,
+                            "PUBLISHING_SET_INVALID_STATE", "Publishing set %s is already signed for another report."
+                                    .formatted(publishingSetId))));
+        }
+
+        Either<ProblemDetail, ReportEntity> publishable = reportAttestedPublisher.lockPublishable(organisationId, reportId);
+        if (publishable.isLeft()) {
+            return Either.left(publishable.getLeft());
+        }
+
+        // Fail closed and mutate nothing on any left: records unchanged since prepare, then the ceremony.
+        Either<ProblemDetail, List<AttestedPublishBatch>> signed = publishingSets.consumeSigned(organisationId,
+                publishingSetId, attestationCeremonyId, ReportManifest.MODULE, List.of(reportId),
+                securityHelper.getCurrentUserId());
+        if (signed.isLeft()) {
+            return Either.left(signed.getLeft());
+        }
+
+        return Either.right(reportMapper.toResponseDto(reportAttestedPublisher.markPublished(publishable.get(), signed.get())));
+    }
+
+    private Either<ProblemDetail, PublishingSetApi> api() {
+        PublishingSetApi api = publishingSetApiProvider.getIfAvailable();
+        if (api == null) {
+            return Either.left(problem(HttpStatus.UNPROCESSABLE_ENTITY, ATTESTATION_UNAVAILABLE,
+                    "Attested publishing requires the keri_attestation module; it is not enabled in this deployment."));
+        }
+        return Either.right(api);
+    }
+
+    private static ProblemDetail problem(HttpStatus status, String title, String detail) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, detail);
+        problem.setTitle(title);
+        return problem;
+    }
+}

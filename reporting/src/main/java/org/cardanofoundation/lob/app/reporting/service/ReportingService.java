@@ -53,6 +53,7 @@ import org.cardanofoundation.lob.app.reporting.model.enums.ReportTemplateType;
 import org.cardanofoundation.lob.app.reporting.model.enums.TermSide;
 import org.cardanofoundation.lob.app.reporting.repository.ReportTemplateRepository;
 import org.cardanofoundation.lob.app.reporting.repository.ReportingRepository;
+import org.cardanofoundation.lob.app.reporting.service.attestation.ReportPublishingLockGuard;
 import org.cardanofoundation.lob.app.reporting.util.Constants;
 import org.cardanofoundation.lob.app.reporting.util.Helper;
 import org.cardanofoundation.lob.app.support.security.AuthenticationUserService;
@@ -69,6 +70,7 @@ public class ReportingService {
     private final TransactionItemRepository transactionItemRepository;
     private final AuthenticationUserService authenticationUserService;
     private final ApplicationEventPublisher applicationEventPublisher;
+    private final ReportPublishingLockGuard reportPublishingLockGuard;
 
     public ReportResponseDto create(ReportDto dto) {
         log.info("Creating report: {}", dto.getName());
@@ -616,6 +618,10 @@ public class ReportingService {
             problem.setTitle(Constants.REPORT_ALREADY_PUBLISHED);
             return Either.left(problem);
         }
+        Optional<ProblemDetail> lockedForAttestation = reportPublishingLockGuard.checkNotLocked(id);
+        if (lockedForAttestation.isPresent()) {
+            return Either.left(lockedForAttestation.get());
+        }
         reportRepository.deleteById(id);
         return Either.right(null);
     }
@@ -848,6 +854,10 @@ public class ReportingService {
             problem.setTitle(Constants.REPORT_ALREADY_PUBLISHED);
             return Either.left(problem);
         }
+        Optional<ProblemDetail> lockedForAttestation = reportPublishingLockGuard.checkNotLocked(report.getId());
+        if (lockedForAttestation.isPresent()) {
+            return Either.left(lockedForAttestation.get());
+        }
         report.setReportStandard(report.getReportTemplate().getReportStandard());
         report.setLedgerDispatchApproved(true);
         report.setLedgerDispatchDate(LocalDateTime.now());
@@ -889,6 +899,10 @@ public class ReportingService {
             problem.setTitle(Constants.REPORT_ALREADY_PUBLISHED);
             return Either.left(problem);
         }
+
+        // Deliberately NOT blocked by a pending vLEI signature (ReportPublishingLockGuard): reprocessing is
+        // how corrected accounting data reaches the report, and it must win. If it changes the report, the
+        // attested publish fails closed with ATTESTED_CONTENT_CHANGED and the user signs the new figures.
 
         // Resetting if it's rejected to allow for re-evaluation - user can reject again after reprocessing if it still doesn't pass validation
         report.setRejected(false);
@@ -983,6 +997,11 @@ public class ReportingService {
             ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Report with ID %s has already been published and cannot be rejected".formatted(request.getReportId()));
             problem.setTitle(Constants.REPORT_ALREADY_PUBLISHED);
             return Either.left(problem);
+        }
+
+        Optional<ProblemDetail> lockedForAttestation = reportPublishingLockGuard.checkNotLocked(report.getId());
+        if (lockedForAttestation.isPresent()) {
+            return Either.left(lockedForAttestation.get());
         }
 
         report.setReadyToPublish(false);

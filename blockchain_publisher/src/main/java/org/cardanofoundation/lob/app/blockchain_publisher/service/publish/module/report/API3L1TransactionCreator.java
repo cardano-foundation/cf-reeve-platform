@@ -1,5 +1,6 @@
 package org.cardanofoundation.lob.app.blockchain_publisher.service.publish.module.report;
 
+import static org.springframework.http.HttpStatus.CONFLICT;
 import static org.springframework.http.HttpStatus.INTERNAL_SERVER_ERROR;
 
 import java.io.IOException;
@@ -7,6 +8,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.time.format.DateTimeFormatter;
+import java.util.Arrays;
+import java.util.HexFormat;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -15,8 +18,10 @@ import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 
+import co.nstant.in.cbor.model.DataItem;
 import co.nstant.in.cbor.model.Map;
 import com.bloxbean.cardano.client.account.Account;
 import com.bloxbean.cardano.client.api.model.Amount;
@@ -33,12 +38,16 @@ import com.bloxbean.cardano.client.quicktx.QuickTxBuilder;
 import com.bloxbean.cardano.client.quicktx.Tx;
 import io.vavr.control.Either;
 
+import org.cardanofoundation.lob.app.blockchain_common.domain.events.AttestedPublishBatch;
+import org.cardanofoundation.lob.app.blockchain_common.service_assistance.Cip170MetadataFactory;
 import org.cardanofoundation.lob.app.blockchain_common.service_assistance.MetadataChecker;
+import org.cardanofoundation.lob.app.blockchain_common.service_assistance.PublishingSetMerkle;
 import org.cardanofoundation.lob.app.blockchain_publisher.domain.core.API3BlockchainTransaction;
 import org.cardanofoundation.lob.app.blockchain_publisher.domain.core.SerializedCardanoL1Transaction;
 import org.cardanofoundation.lob.app.blockchain_publisher.domain.entity.reports.ReportEntity;
 import org.cardanofoundation.lob.app.blockchain_publisher.service.KeriService;
 import org.cardanofoundation.lob.app.blockchain_reader.BlockchainReaderPublicApiIF;
+import org.cardanofoundation.lob.app.keri_attestation.service.RemotesignRequestFactory;
 
 @RequiredArgsConstructor
 @Slf4j
@@ -55,6 +64,12 @@ public class API3L1TransactionCreator {
     private final boolean keriEnabled;
     private final Optional<KeriService> keriService;
     private final int keriMetadataLabel;
+    /** Both only used for reports published with a vLEI attestation. */
+    private final Cip170MetadataFactory cip170MetadataFactory;
+    private final RemotesignRequestFactory remotesignRequestFactory;
+
+    /** Label the CIP-170 ATTEST map is published under. Fixed by CIP-170. */
+    private static final int CIP170_ATTEST_METADATA_TAG = 170;
 
     private String runId;
 
@@ -71,11 +86,133 @@ public class API3L1TransactionCreator {
 
     public Either<ProblemDetail, API3BlockchainTransaction> pullBlockchainTransaction(
             ReportEntity reportEntity) {
+        if (reportEntity.getAttestation().isPresent()) {
+            return pullAttestedBlockchainTransaction(reportEntity, reportEntity.getAttestation().get());
+        }
+
         return blockchainReaderPublicApi.getChainTip().flatMap(chainTip -> {
             MetadataMap metadataMap = api3MetadataSerialiser.serialiseToMetadataMap(reportEntity,
                     chainTip.getAbsoluteSlot());
             return handleTransactionCreation(metadataMap, chainTip.getAbsoluteSlot());
         });
+    }
+
+    /**
+     * A report published with a vLEI attestation (Publish &amp; Attest). Nothing is rebuilt: the frozen
+     * manifest the wallet signed is published verbatim under the report label, with the same CIP-170
+     * {@code ATTEST} record as a document under 170. Every retry re-sends the same bytes and the same
+     * signature, so Retry Broadcast never needs a new wallet approval (decision D4).
+     *
+     * <p>Fails closed, before anything is submitted, unless the frozen bytes provably lead to the root
+     * the wallet anchored ({@link #verifyAttestedBatch}).
+     */
+    private Either<ProblemDetail, API3BlockchainTransaction> pullAttestedBlockchainTransaction(
+            ReportEntity reportEntity, AttestedPublishBatch attestation) {
+        Either<ProblemDetail, Map> frozen = verifyAttestedBatch(reportEntity.getId(), attestation);
+        if (frozen.isLeft()) {
+            return Either.left(frozen.getLeft());
+        }
+
+        return blockchainReaderPublicApi.getChainTip().flatMap(chainTip -> {
+            long creationSlot = chainTip.getAbsoluteSlot();
+            try {
+                Map data = frozen.get();
+                byte[] bytes = CborSerializationUtil.serialize(data);
+                String json = MetadataToJsonNoSchemaConverter.cborBytesToJson(bytes);
+                if (!jsonSchemaMetadataChecker.checkTransactionMetadata(json)) {
+                    return Either.left(problem(INTERNAL_SERVER_ERROR, "INVALID_REPORT_METADATA",
+                            "Attested report %s metadata is not valid according to the transaction schema."
+                                    .formatted(reportEntity.getId())));
+                }
+
+                Metadata metadata = MetadataBuilder.createMetadata();
+                metadata.put(metadataLabel, new CBORMetadataMap(data));
+                // The same CIP-170 ATTEST record a document carries (d = the payload SAID the wallet
+                // anchored). With K = 1 the signed root is this tx's own 1447 digest, so nothing else is needed.
+                metadata.put(CIP170_ATTEST_METADATA_TAG, cip170MetadataFactory.attestMap(
+                        attestation.aid(), attestation.payloadSaid(), attestation.kelSequence()));
+
+                byte[] serialisedTxBytes = serialiseTransaction(metadata);
+                potentiallyStoreTxs(creationSlot, new SerializedCardanoL1Transaction(serialisedTxBytes, bytes, json));
+
+                log.info("Built attested report tx for report {} (set {}, batch {}/{})", reportEntity.getId(),
+                        attestation.setId(), attestation.batchIndex() + 1, attestation.batchCount());
+
+                return Either.right(new API3BlockchainTransaction(creationSlot, serialisedTxBytes, organiserAccount.baseAddress()));
+            } catch (Exception e) {
+                log.error("Error building the attested report tx for report {}", reportEntity.getId(), e);
+                return Either.left(problem(INTERNAL_SERVER_ERROR, "ERROR_SERIALISING_METADATA",
+                        "Error building attested report tx: %s".formatted(e.getMessage())));
+            }
+        });
+    }
+
+    /**
+     * The publisher-side proof that it is about to publish exactly what the wallet signed:
+     * <ol>
+     *   <li>the frozen bytes are canonical (re-serialising them is a no-op), so the bytes on chain are the
+     *       bytes that were hashed;</li>
+     *   <li>leaf(frozen bytes) + Merkle path leads to the set root;</li>
+     *   <li>the remotesign payload over that root saidifies to the SAID the wallet's KEL anchored, which is
+     *       what {@code 170.d} carries.</li>
+     * </ol>
+     * A third party verifies the same three things from the transaction alone (plus the signer's KEL).
+     *
+     * @return the frozen manifest, deserialised, when every check passes
+     */
+    Either<ProblemDetail, Map> verifyAttestedBatch(String reportId, AttestedPublishBatch attestation) {
+        if (attestation.batchCount() != 1) {
+            // CIP-170 ATTEST carries one digest per tx: a batch of a multi-tx set has no on-chain way to show
+            // its Merkle path yet (format spike, LOB-2456-SPIKE). Refuse rather than publish an unverifiable tx.
+            return Either.left(attestationMismatch(reportId, "it is batch %d of %d, and only single-batch sets can be published"
+                    .formatted(attestation.batchIndex() + 1, attestation.batchCount())));
+        }
+        if (!String.valueOf(metadataLabel).equals(attestation.metadataTag())) {
+            return Either.left(attestationMismatch(reportId, "it was frozen for label %s, this publisher uses %d"
+                    .formatted(attestation.metadataTag(), metadataLabel)));
+        }
+        try {
+            byte[] frozenBytes = HexFormat.of().parseHex(attestation.metadataCborHex());
+            DataItem item = CborSerializationUtil.deserialize(frozenBytes);
+            if (!(item instanceof Map data)) {
+                return Either.left(attestationMismatch(reportId, "the frozen manifest is not a CBOR map"));
+            }
+            if (!Arrays.equals(frozenBytes, CborSerializationUtil.serialize(data))) {
+                return Either.left(attestationMismatch(reportId, "the frozen manifest is not canonical CBOR"));
+            }
+
+            String leaf = PublishingSetMerkle.leafDigest(frozenBytes);
+            String computedRoot = PublishingSetMerkle.rootFromPath(leaf, attestation.batchIndex(),
+                    attestation.batchCount(), attestation.merklePath());
+            if (!computedRoot.equals(attestation.root())) {
+                return Either.left(attestationMismatch(reportId, "its bytes lead to root %s, not the signed root %s"
+                        .formatted(computedRoot, attestation.root())));
+            }
+
+            Object expectedSaid = remotesignRequestFactory.anchorRequestKed(attestation.aid(),
+                    attestation.metadataTag(), attestation.root()).get("d");
+            if (!attestation.payloadSaid().equals(expectedSaid)) {
+                return Either.left(attestationMismatch(reportId, "the wallet anchored %s, but the root yields %s"
+                        .formatted(attestation.payloadSaid(), expectedSaid)));
+            }
+
+            return Either.right(data);
+        } catch (Exception e) {
+            log.error("Could not verify the attested batch of report {}", reportId, e);
+            return Either.left(attestationMismatch(reportId, e.getMessage()));
+        }
+    }
+
+    private static ProblemDetail attestationMismatch(String reportId, String why) {
+        log.error("Refusing to publish attested report {}: {}", reportId, why);
+        return problem(CONFLICT, "ATTESTED_MANIFEST_MISMATCH",
+                "Report %s is not covered by its vLEI attestation: %s.".formatted(reportId, why));
+    }
+
+    private static ProblemDetail problem(HttpStatus status, String title, String detail) {
+        ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(status, detail);
+        problemDetail.setTitle(title);
+        return problemDetail;
     }
 
     private Either<ProblemDetail, API3BlockchainTransaction> handleTransactionCreation(MetadataMap metadataMap,

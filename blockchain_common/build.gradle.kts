@@ -11,5 +11,7 @@ dependencies {
     // dispatch) and the vault (which needs a CID during an attestation ceremony) can use
     // them without either module depending on the other.
     implementation("com.github.ipfs:java-ipfs-http-client:$ipfsHttpClientVersion")
+    // BigDecimals.normaliseString for ReportManifest (shared by the API tier and the publisher).
+    implementation(project(":support"))
     testImplementation("com.tngtech.archunit:archunit-junit5:$archunitVersion")
 }

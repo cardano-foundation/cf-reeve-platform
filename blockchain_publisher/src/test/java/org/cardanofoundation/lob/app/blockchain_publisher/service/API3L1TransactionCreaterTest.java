@@ -49,7 +49,9 @@ class API3L1TransactionCreaterTest {
             false, // debugStoreOutputTx
             false, // keriEnabled
             keriService,
-            0 // keriMetadataLabel
+            0, // keriMetadataLabel
+            new org.cardanofoundation.lob.app.blockchain_common.service_assistance.Cip170MetadataFactory(),
+            new org.cardanofoundation.lob.app.keri_attestation.service.RemotesignRequestFactory()
         );
     }
 

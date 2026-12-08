@@ -54,7 +54,7 @@ class KeriAttestationOrganisationAccessTest {
 
     // What Keycloak gives this user: manager in A, auditor in B
     private static final UserAccess MANAGER_IN_A_AUDITOR_IN_B = new UserAccess("manager-a-auditor-b", Map.of(
-            ORG_A, new OrganisationAccess(ORG_A, Set.of("manager"), Set.of(), Set.of("document_vault:view", "document_vault:publish")),
+            ORG_A, new OrganisationAccess(ORG_A, Set.of("manager"), Set.of(), Set.of("document_vault:view", "document_vault:publish", "vlei_wallet:use")),
             ORG_B, new OrganisationAccess(ORG_B, Set.of("auditor"), Set.of(), Set.of("document_vault:view"))));
 
     @MockitoBean

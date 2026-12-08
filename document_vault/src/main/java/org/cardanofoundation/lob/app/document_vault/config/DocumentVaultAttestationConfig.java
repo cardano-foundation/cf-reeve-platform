@@ -19,6 +19,7 @@ import org.cardanofoundation.lob.app.document_vault.service.VaultDocumentService
 import org.cardanofoundation.lob.app.keri_attestation.config.KeriAttestationProperties;
 import org.cardanofoundation.lob.app.organisation.OrganisationPublicApiIF;
 import org.cardanofoundation.lob.app.support.security.KeycloakSecurityHelper;
+import org.cardanofoundation.lob.app.support.security.access.PermissionChecker;
 
 /**
  * Composition root for the DOCUMENT attestation path.
@@ -52,11 +53,12 @@ public class DocumentVaultAttestationConfig {
             Cip170MetadataFactory cip170MetadataFactory,
             DocumentAttestationFreezeRepository freezeRepository,
             KeycloakSecurityHelper securityHelper,
+            PermissionChecker permissions,
             Clock clock,
             @Value("${lob.l1.transaction.metadata_label:1447}") int metadataLabel) {
         return new DocumentAttestationTargetProvider(vaultDocumentService, documentIpfsSerialiser,
                 documentMetadataSerialiser, organisationPublicApi, ipfsPublisher,
-                cip170MetadataFactory, freezeRepository, securityHelper, clock, metadataLabel);
+                cip170MetadataFactory, freezeRepository, securityHelper, permissions, clock, metadataLabel);
     }
 
     @Bean

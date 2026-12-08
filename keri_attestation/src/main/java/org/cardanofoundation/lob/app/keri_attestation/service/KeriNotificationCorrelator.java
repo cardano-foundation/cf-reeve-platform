@@ -22,6 +22,7 @@ import org.springframework.stereotype.Service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import id.veridian.signify.app.Notifying;
+import id.veridian.signify.exception.SignifyAgentException;
 import id.veridian.signify.exception.SignifyInterruptedException;
 import id.veridian.signify.generated.keria.model.ExchangeResource;
 import id.veridian.signify.generated.keria.model.Notification;
@@ -359,11 +360,21 @@ public class KeriNotificationCorrelator {
      * already been durably committed.</strong> Deleting the notification is what stops a retry (or a
      * concurrent poller) from re-claiming the same signal; doing that before the transition is committed
      * would let a crash between the two silently lose the wallet's response.
+     *
+     * <p>A notification that is already gone (404: pruned by {@link #pruneOlderThan}, or removed by a
+     * concurrent attempt) is the end state this method wants, so it is not an error: the step it
+     * follows has already succeeded and must not be reported as failed.
      */
     public void markAndDelete(String notificationId) {
         try {
             client.client().notifications().mark(notificationId);
             client.client().notifications().delete(notificationId);
+        } catch (SignifyAgentException e) {
+            if (e.getStatusCode() == 404) {
+                log.info("KERI notification {} was already removed; nothing to mark or delete", notificationId);
+                return;
+            }
+            throw new IllegalStateException("Failed to mark/delete KERI notification " + notificationId, e);
         } catch (SignifyInterruptedException e) {
             Thread.currentThread().interrupt();
             throw new IllegalStateException(
