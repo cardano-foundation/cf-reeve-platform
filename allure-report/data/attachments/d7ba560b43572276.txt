@@ -1,0 +1,2 @@
+[2026-12-08T11:59:01.245] [INFO] default - Request URL: http://localhost:8080/realms/reeve-master/protocol/openid-connect/token
+[2026-12-08T11:59:01.246] [INFO] default - Response status: 400
