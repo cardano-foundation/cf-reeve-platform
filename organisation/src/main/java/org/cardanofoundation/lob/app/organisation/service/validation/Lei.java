@@ -13,7 +13,7 @@ import javax.annotation.Nullable;
  */
 public final class Lei {
 
-    private static final Pattern FORMAT = Pattern.compile("[A-Z0-9]{18}[0-9]{2}");
+    private static final Pattern FORMAT = Pattern.compile("[A-Z\\d]{18}\\d{2}");
     private static final BigInteger NINETY_SEVEN = BigInteger.valueOf(97);
 
     private Lei() {

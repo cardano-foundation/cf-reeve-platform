@@ -45,13 +45,13 @@ public class VleiSettingsController {
             })
     @GetMapping(value = "/organisations/{orgId}/vlei-settings", produces = APPLICATION_JSON_VALUE)
     @PreAuthorize("@permissions.can(#orgId, 'attestation_settings', 'view')")
-    public ResponseEntity<?> get(@PathVariable("orgId") String orgId) {
+    public ResponseEntity<Object> get(@PathVariable("orgId") String orgId) {
         if (!keycloakSecurityHelper.canUserAccessOrg(orgId)) {
             return forbidden(orgId);
         }
 
         return vleiSettingsService.get(orgId)
-                .fold(problem -> ResponseEntity.status(problem.getStatus()).body(problem), ResponseEntity::ok);
+                .<ResponseEntity<Object>>fold(problem -> ResponseEntity.status(problem.getStatus()).body(problem), ResponseEntity::ok);
     }
 
     @Operation(description = "Set or clear the organisation's LEI.",
@@ -63,16 +63,16 @@ public class VleiSettingsController {
             })
     @PutMapping(value = "/organisations/{orgId}/vlei-settings", produces = APPLICATION_JSON_VALUE, consumes = APPLICATION_JSON_VALUE)
     @PreAuthorize("@permissions.can(#orgId, 'attestation_settings', 'edit')")
-    public ResponseEntity<?> update(@PathVariable("orgId") String orgId, @RequestBody VleiSettingsUpdate body) {
+    public ResponseEntity<Object> update(@PathVariable("orgId") String orgId, @RequestBody VleiSettingsUpdate body) {
         if (!keycloakSecurityHelper.canUserAccessOrg(orgId)) {
             return forbidden(orgId);
         }
 
         return vleiSettingsService.update(orgId, body)
-                .fold(problem -> ResponseEntity.status(problem.getStatus()).body(problem), ResponseEntity::ok);
+                .<ResponseEntity<Object>>fold(problem -> ResponseEntity.status(problem.getStatus()).body(problem), ResponseEntity::ok);
     }
 
-    private ResponseEntity<ProblemDetail> forbidden(String orgId) {
+    private ResponseEntity<Object> forbidden(String orgId) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN,
                 "User cannot access organisation %s".formatted(orgId));
         problem.setTitle("ORGANISATION_ACCESS_DENIED");
