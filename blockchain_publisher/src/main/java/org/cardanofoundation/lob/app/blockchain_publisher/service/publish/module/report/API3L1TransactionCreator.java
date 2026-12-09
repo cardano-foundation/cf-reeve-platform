@@ -87,7 +87,7 @@ public class API3L1TransactionCreator {
     public Either<ProblemDetail, API3BlockchainTransaction> pullBlockchainTransaction(
             ReportEntity reportEntity) {
         if (reportEntity.getAttestation().isPresent()) {
-            return pullAttestedBlockchainTransaction(reportEntity, reportEntity.getAttestation().get());
+            return pullAttestedBlockchainTransaction(reportEntity.getId(), reportEntity.getAttestation().get());
         }
 
         return blockchainReaderPublicApi.getChainTip().flatMap(chainTip -> {
@@ -105,10 +105,15 @@ public class API3L1TransactionCreator {
      *
      * <p>Fails closed, before anything is submitted, unless the frozen bytes provably lead to the root
      * the wallet anchored ({@link #verifyAttestedBatch}).
+     *
+     * <p>Also builds a co-signer's copy of the report transaction (multi-signature, LOB-2461): the same
+     * frozen bytes with that co-signer's own {@code ATTEST}, checked the same way against their AID.
+     *
+     * @param reportId the report this transaction publishes, for logs and problems only
      */
-    private Either<ProblemDetail, API3BlockchainTransaction> pullAttestedBlockchainTransaction(
-            ReportEntity reportEntity, AttestedPublishBatch attestation) {
-        Either<ProblemDetail, Map> frozen = verifyAttestedBatch(reportEntity.getId(), attestation);
+    public Either<ProblemDetail, API3BlockchainTransaction> pullAttestedBlockchainTransaction(
+            String reportId, AttestedPublishBatch attestation) {
+        Either<ProblemDetail, Map> frozen = verifyAttestedBatch(reportId, attestation);
         if (frozen.isLeft()) {
             return Either.left(frozen.getLeft());
         }
@@ -122,7 +127,7 @@ public class API3L1TransactionCreator {
                 if (!jsonSchemaMetadataChecker.checkTransactionMetadata(json)) {
                     return Either.left(problem(INTERNAL_SERVER_ERROR, "INVALID_REPORT_METADATA",
                             "Attested report %s metadata is not valid according to the transaction schema."
-                                    .formatted(reportEntity.getId())));
+                                    .formatted(reportId)));
                 }
 
                 Metadata metadata = MetadataBuilder.createMetadata();
@@ -135,12 +140,12 @@ public class API3L1TransactionCreator {
                 byte[] serialisedTxBytes = serialiseTransaction(metadata);
                 potentiallyStoreTxs(creationSlot, new SerializedCardanoL1Transaction(serialisedTxBytes, bytes, json));
 
-                log.info("Built attested report tx for report {} (set {}, batch {}/{})", reportEntity.getId(),
-                        attestation.setId(), attestation.batchIndex() + 1, attestation.batchCount());
+                log.info("Built attested report tx for report {} (set {}, batch {}/{}, signer {})", reportId,
+                        attestation.setId(), attestation.batchIndex() + 1, attestation.batchCount(), attestation.aid());
 
                 return Either.right(new API3BlockchainTransaction(creationSlot, serialisedTxBytes, organiserAccount.baseAddress()));
             } catch (Exception e) {
-                log.error("Error building the attested report tx for report {}", reportEntity.getId(), e);
+                log.error("Error building the attested report tx for report {}", reportId, e);
                 return Either.left(problem(INTERNAL_SERVER_ERROR, "ERROR_SERIALISING_METADATA",
                         "Error building attested report tx: %s".formatted(e.getMessage())));
             }

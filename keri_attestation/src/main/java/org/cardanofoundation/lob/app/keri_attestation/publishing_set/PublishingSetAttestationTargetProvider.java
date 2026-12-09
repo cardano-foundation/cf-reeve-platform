@@ -45,7 +45,8 @@ public class PublishingSetAttestationTargetProvider implements AttestationTarget
     @Override
     public Either<ProblemDetail, AttestationDigest> prepareDigest(String targetId, String ceremonyId) {
         return publishingSetService.find(targetId)
-                .filter(set -> set.getState() == PublishingSetState.PREPARED)
+                // PREPARED for the creator, PENDING_SIGNATURES for co-signers: all sign the same root.
+                .filter(set -> set.getState().isOpen())
                 .<Either<ProblemDetail, AttestationDigest>>map(set ->
                         Either.right(new AttestationDigest(set.getRoot(), set.getMetadataLabel())))
                 .orElseGet(() -> Either.left(PublishingSetProblems.conflict(

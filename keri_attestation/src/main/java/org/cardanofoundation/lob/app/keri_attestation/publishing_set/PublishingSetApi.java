@@ -16,28 +16,56 @@ import org.cardanofoundation.lob.app.blockchain_common.domain.events.AttestedPub
  * <p>Flow: {@link #prepare} (records locked, bytes frozen, root computed) → the generic KERI ceremony
  * on target {@code PUBLISHING_SET/<setId>} signs the root → {@link #consumeSigned} inside the module's
  * own publish transaction → the module emits its publish event carrying the returned batches.
+ *
+ * <p>Multi-signature (LOB-2461): when the organisation's policy needs more than one signature, the
+ * creator signs first and the set moves to {@link PublishingSetState#PENDING_SIGNATURES}. Co-signers find
+ * it with {@link #pendingSignatures} and each signs the same root through their own ceremony on the same
+ * target. When the last one signs, the set is published with the creator's signature on-chain.
  */
 public interface PublishingSetApi {
 
     String TARGET_TYPE = "PUBLISHING_SET";
+
+    /** Problem title when a signature was recorded but the set still needs more (HTTP 202). */
+    String PENDING_SIGNATURES = "PUBLISHING_SET_PENDING_SIGNATURES";
 
     Either<ProblemDetail, PreparedPublishingSet> prepare(String organisationId, String module,
                                                          List<String> recordIds, String userId);
 
     Either<ProblemDetail, PreparedPublishingSet> get(String organisationId, String setId);
 
-    /** Cancel before signing: the records are unlocked, untouched. */
+    /** The creator cancels before the set is fully signed: the records are unlocked, untouched. */
     Either<ProblemDetail, PreparedPublishingSet> release(String organisationId, String setId, String userId);
 
-    /** Whether the record is in a PREPARED, unexpired set (so edit / reprocess / plain publish must wait). */
+    /**
+     * A co-signer refuses to sign (decision D7): the whole session ends, the records are unlocked, and the
+     * signatures collected so far no longer count.
+     */
+    Either<ProblemDetail, PreparedPublishingSet> reject(String organisationId, String setId, String userId);
+
+    /** Sets of this module waiting for signatures that this user may still add. */
+    List<PreparedPublishingSet> pendingSignatures(String organisationId, String module, String userId);
+
+    /** Whether the record is in an open (unsigned or partly signed), unexpired set. */
     boolean isLocked(String module, String recordId);
 
     /**
      * Checks the set still covers exactly {@code recordIds} of {@code module}, that the records did not
-     * change since prepare, consumes the ceremony and marks the set SIGNED. Returns one
-     * {@link AttestedPublishBatch} per batch, in set order. Nothing is mutated on a left result.
+     * change since prepare, consumes the ceremony and records the signature. When that completes the
+     * required signatures, the set is SIGNED and one {@link AttestedPublishBatch} per batch is returned,
+     * in set order. When more signatures are needed, returns a {@link #PENDING_SIGNATURES} problem (202):
+     * nothing to publish yet. Nothing is mutated on any other left result.
      */
     Either<ProblemDetail, List<AttestedPublishBatch>> consumeSigned(String organisationId, String setId,
                                                                     String ceremonyId, String module,
                                                                     List<String> recordIds, String userId);
+
+    /** Signatures a new set of this module needs in this organisation (1 when no policy is set). */
+    SigningPolicy signingPolicy(String organisationId, String module);
+
+    Either<ProblemDetail, SigningPolicy> updateSigningPolicy(String organisationId, String module,
+                                                             int requiredSignatures, String userId);
+
+    record SigningPolicy(String organisationId, String module, int requiredSignatures) {
+    }
 }

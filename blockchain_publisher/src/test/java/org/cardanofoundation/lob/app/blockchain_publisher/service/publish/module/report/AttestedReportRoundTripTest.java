@@ -41,6 +41,7 @@ import org.cardanofoundation.lob.app.blockchain_common.service_assistance.Cip170
 import org.cardanofoundation.lob.app.blockchain_common.service_assistance.JsonSchemaMetadataChecker;
 import org.cardanofoundation.lob.app.blockchain_common.service_assistance.PublishingSetMerkle;
 import org.cardanofoundation.lob.app.blockchain_publisher.domain.core.API3BlockchainTransaction;
+import org.cardanofoundation.lob.app.blockchain_publisher.domain.entity.reports.ReportCoSignatureEntity;
 import org.cardanofoundation.lob.app.blockchain_publisher.domain.entity.reports.ReportEntity;
 import org.cardanofoundation.lob.app.blockchain_publisher.service.BlockchainPublishStatusMapper;
 import org.cardanofoundation.lob.app.blockchain_publisher.service.converter.ReportConverter;
@@ -238,6 +239,81 @@ class AttestedReportRoundTripTest {
         Object said = remotesign.anchorRequestKed(text(attest, "i"), "1447", cip170Digest(bytes1447)).get("d");
         // ...and the signer's KEL at sequence s must hold a seal with this SAID (KelAnchorVerifier).
         assertThat(said).isEqualTo(text(attest, "d"));
+    }
+
+    // --- multi-signature (LOB-2461): one extra transaction per co-signer, same bytes, their own 170 ---
+
+    private static final String COSIGNER_AID = "EDq8mZcWotJVGnh7NPCov7j0_fIeoGAkeswIJXVu0_AZ";
+
+    /** The first signer's batch, carrying a co-signer who anchored the same root in their own KEL. */
+    private AttestedPublishBatch freezeAndSignByTwo() {
+        AttestedPublishBatch first = freezeAndSign();
+        String coSignerSaid = (String) remotesign.anchorRequestKed(COSIGNER_AID, "1447", first.root()).get("d");
+
+        return new AttestedPublishBatch(first.setId(), 0, 1, first.root(), first.merklePath(), "1447",
+                first.metadataCborHex(), first.aid(), first.payloadSaid(), first.kelSequence(),
+                List.of(new AttestedPublishBatch.CoSignature(COSIGNER_AID, coSignerSaid, "5")));
+    }
+
+    @Test
+    void coSignerCopy_publishesTheSameBytes_withTheCoSignersOwnAttest_verifiableOnItsOwn() throws Exception {
+        AttestedPublishBatch batch = freezeAndSignByTwo();
+        ReportEntity reportTx = toPublisherEntity(batch);
+        ReportCoSignatureEntity copy = ReportCoSignatureEntity.of(ORG_ID, reportTx.getId(), batch,
+                batch.coSignatures().getFirst());
+
+        Either<ProblemDetail, API3BlockchainTransaction> tx = creator.pullAttestedBlockchainTransaction(
+                copy.getReportId(), copy.getAttestation());
+
+        assertThat(tx.isRight()).as("problem: %s", tx.isLeft() ? tx.getLeft() : null).isTrue();
+        Map onChain = creator.captured.getData();
+        byte[] bytes1447 = CborSerializationUtil.serialize(onChain.get(new UnsignedInteger(1447)));
+        // the indexer groups by the report's own fields, so the copy must be byte-identical
+        assertThat(HexFormat.of().formatHex(bytes1447)).isEqualTo(batch.metadataCborHex());
+        Map attest = (Map) onChain.get(new UnsignedInteger(170));
+        assertThat(text(attest, "i")).isEqualTo(COSIGNER_AID);
+        assertThat(text(attest, "s")).isEqualTo("5");
+        // the same third-party check as the report tx, from this transaction alone (+ the co-signer's KEL)
+        assertThat(remotesign.anchorRequestKed(text(attest, "i"), "1447", cip170Digest(bytes1447)))
+                .containsEntry("d", text(attest, "d"));
+        assertThat(copy.getAttestation().coSignatures()).isEmpty();
+        assertThat(copy.getL1SubmissionData()).get().extracting(l1 -> l1.getPublishStatus().orElseThrow())
+                .isEqualTo(org.cardanofoundation.lob.app.blockchain_publisher.domain.core.BlockchainPublishStatus.STORED);
+    }
+
+    @Test
+    void coSignerCopy_isIdempotentPerSetAndSigner() {
+        AttestedPublishBatch batch = freezeAndSignByTwo();
+        AttestedPublishBatch.CoSignature coSigner = batch.coSignatures().getFirst();
+
+        assertThat(ReportCoSignatureEntity.of(ORG_ID, "report-1", batch, coSigner).getId())
+                .isEqualTo(ReportCoSignatureEntity.idFor(SET_ID, COSIGNER_AID))
+                .isNotEqualTo(ReportCoSignatureEntity.idFor(SET_ID, WALLET_AID));
+    }
+
+    @Test
+    void coSignerWhoAnchoredAnotherRoot_isRefused() {
+        AttestedPublishBatch signed = freezeAndSign();
+        String otherSaid = (String) remotesign.anchorRequestKed(COSIGNER_AID, "1447",
+                PublishingSetMerkle.leafDigest(new byte[] {42})).get("d");
+        AttestedPublishBatch copy = signed.forCoSigner(new AttestedPublishBatch.CoSignature(COSIGNER_AID, otherSaid, "5"));
+
+        Either<ProblemDetail, API3BlockchainTransaction> tx = creator.pullAttestedBlockchainTransaction("report-1", copy);
+
+        assertThat(tx.getLeft().getTitle()).isEqualTo("ATTESTED_MANIFEST_MISMATCH");
+        assertThat(creator.captured).isNull();
+    }
+
+    @Test
+    void batch_withCoSignatures_survivesTheEventAndJsonbRoundTrip_andOldJsonHasNone() throws Exception {
+        ObjectMapper json = new ObjectMapper();
+        AttestedPublishBatch batch = freezeAndSignByTwo();
+
+        assertThat(json.readValue(json.writeValueAsString(batch), AttestedPublishBatch.class)).isEqualTo(batch);
+
+        com.fasterxml.jackson.databind.node.ObjectNode old = json.valueToTree(batch);
+        old.remove("coSignatures");
+        assertThat(json.treeToValue(old, AttestedPublishBatch.class).coSignatures()).isEmpty();
     }
 
     @Test

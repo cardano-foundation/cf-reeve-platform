@@ -64,6 +64,29 @@ public class ReportAttestedPublishService {
         return api().flatMap(api -> api.release(organisationId, publishingSetId, securityHelper.getCurrentUserId()));
     }
 
+    /** Multi-signature: a co-signer refuses; the session ends and the report is unlocked, unchanged. */
+    public Either<ProblemDetail, PreparedPublishingSet> reject(String organisationId, String publishingSetId) {
+        return api().flatMap(api -> api.reject(organisationId, publishingSetId, securityHelper.getCurrentUserId()));
+    }
+
+    /** Multi-signature: the report sets waiting for the current user's signature. */
+    @Transactional(readOnly = true)
+    public Either<ProblemDetail, List<PreparedPublishingSet>> pendingSignatures(String organisationId) {
+        return api().map(api -> api.pendingSignatures(organisationId, ReportManifest.MODULE,
+                securityHelper.getCurrentUserId()));
+    }
+
+    @Transactional(readOnly = true)
+    public Either<ProblemDetail, PublishingSetApi.SigningPolicy> signingPolicy(String organisationId) {
+        return api().map(api -> api.signingPolicy(organisationId, ReportManifest.MODULE));
+    }
+
+    public Either<ProblemDetail, PublishingSetApi.SigningPolicy> updateSigningPolicy(String organisationId,
+                                                                                     int requiredSignatures) {
+        return api().flatMap(api -> api.updateSigningPolicy(organisationId, ReportManifest.MODULE, requiredSignatures,
+                securityHelper.getCurrentUserId()));
+    }
+
     /**
      * Client fallback. Normally the set is already published server-side the moment the wallet
      * anchors (PublishingSetAnchoredListener); this covers the case where that could not complete, and
@@ -85,6 +108,13 @@ public class ReportAttestedPublishService {
                     .orElseGet(() -> Either.left(ReportAttestedPublisher.problem(HttpStatus.CONFLICT,
                             "PUBLISHING_SET_INVALID_STATE", "Publishing set %s is already signed for another report."
                                     .formatted(publishingSetId))));
+        }
+        if (set.isRight() && set.get().state() == PublishingSetState.PENDING_SIGNATURES
+                && set.get().signatures().stream().anyMatch(s -> s.userId().equals(securityHelper.getCurrentUserId()))) {
+            // Already recorded server-side when the wallet anchored: nothing to publish until the co-signers sign.
+            return Either.left(problem(HttpStatus.ACCEPTED, PublishingSetApi.PENDING_SIGNATURES,
+                    "Signature recorded: %d of %d. The report is published once the remaining signers sign."
+                            .formatted(set.get().signatureCount(), set.get().requiredSignatures())));
         }
 
         Either<ProblemDetail, ReportEntity> publishable = reportAttestedPublisher.lockPublishable(organisationId, reportId);

@@ -21,12 +21,14 @@ import org.cardanofoundation.lob.app.blockchain_common.domain.events.DocumentPub
 import org.cardanofoundation.lob.app.blockchain_publisher.domain.core.BlockchainPublishStatus;
 import org.cardanofoundation.lob.app.blockchain_publisher.domain.entity.authbegin.AuthBeginEntity;
 import org.cardanofoundation.lob.app.blockchain_publisher.domain.entity.documents.DocumentEntity;
+import org.cardanofoundation.lob.app.blockchain_publisher.domain.entity.reports.ReportCoSignatureEntity;
 import org.cardanofoundation.lob.app.blockchain_publisher.domain.entity.reports.ReportEntity;
 import org.cardanofoundation.lob.app.blockchain_publisher.domain.entity.spending.SpendingEventEntity;
 import org.cardanofoundation.lob.app.blockchain_publisher.domain.entity.txs.L1SubmissionData;
 import org.cardanofoundation.lob.app.blockchain_publisher.domain.entity.txs.TransactionEntity;
 import org.cardanofoundation.lob.app.blockchain_publisher.repository.AuthBeginEntityRepositoryGateway;
 import org.cardanofoundation.lob.app.blockchain_publisher.repository.DocumentEntityRepositoryGateway;
+import org.cardanofoundation.lob.app.blockchain_publisher.repository.ReportCoSignatureEntityRepositoryGateway;
 import org.cardanofoundation.lob.app.blockchain_publisher.repository.ReportEntityRepositoryGateway;
 import org.cardanofoundation.lob.app.blockchain_publisher.repository.SpendingEventEntityRepositoryGateway;
 import org.cardanofoundation.lob.app.blockchain_publisher.repository.TransactionEntityRepositoryGateway;
@@ -45,6 +47,7 @@ public class BlockchainPublisherService {
 
     private final TransactionEntityRepositoryGateway transactionEntityRepositoryGateway;
     private final ReportEntityRepositoryGateway reportEntityRepositoryGateway;
+    private final ReportCoSignatureEntityRepositoryGateway reportCoSignatureEntityRepositoryGateway;
     private final SpendingEventEntityRepositoryGateway spendingEventEntityRepositoryGateway;
     private final DocumentEntityRepositoryGateway documentEntityRepositoryGateway;
     private final AuthBeginEntityRepositoryGateway authBeginEntityRepositoryGateway;
@@ -72,9 +75,15 @@ public class BlockchainPublisherService {
     }
 
 
+    @Transactional
     public void storeReportsForDispatchLater(PublishReportEvent event) {
         ReportEntity reportEntity = reportConverter.convertToDbDetached(event);
         reportEntityRepositoryGateway.storeReportV2IfNew(reportEntity);
+
+        // Multi-signature (LOB-2461): one extra transaction per co-signer, same frozen bytes, their 170.
+        reportEntity.getAttestation().ifPresent(batch -> batch.coSignatures().forEach(coSigner ->
+                reportCoSignatureEntityRepositoryGateway.storeIfAbsent(ReportCoSignatureEntity.of(
+                        reportEntity.getOrganisationId(), reportEntity.getId(), batch, coSigner))));
     }
 
     public void handleTxStatusRequest(TransactionStatusRequestEvent event) {

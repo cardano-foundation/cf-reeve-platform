@@ -54,7 +54,7 @@ public class PublishingSetAnchoredListener {
             return;
         }
         try {
-            publishingSetService.release(event.organisationId(), event.targetId(), event.userId())
+            publishingSetService.releaseAfterWalletTimeout(event.organisationId(), event.targetId(), event.userId())
                     .peek(set -> log.info("Publishing set {} released after the wallet timed out (ceremony {})",
                             event.targetId(), event.ceremonyId()))
                     .peekLeft(p -> log.info("Publishing set {} not released after the wallet timed out (ceremony {}): {} {}",

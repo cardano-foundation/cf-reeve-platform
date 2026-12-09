@@ -1,5 +1,6 @@
 package org.cardanofoundation.lob.app.keri_attestation.publishing_set;
 
+import java.util.List;
 import java.util.Optional;
 
 import jakarta.persistence.LockModeType;
@@ -16,4 +17,7 @@ public interface PublishingSetRepository extends JpaRepository<PublishingSetEnti
     Optional<PublishingSetEntity> findByIdForUpdate(@Param("id") String id);
 
     Optional<PublishingSetEntity> findByIdAndOrganisationId(String id, String organisationId);
+
+    List<PublishingSetEntity> findByOrganisationIdAndModuleAndState(String organisationId, String module,
+                                                                     PublishingSetState state);
 }
