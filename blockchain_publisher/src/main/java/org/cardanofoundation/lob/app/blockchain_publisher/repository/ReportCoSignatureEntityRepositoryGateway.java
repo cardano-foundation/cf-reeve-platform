@@ -56,6 +56,10 @@ public class ReportCoSignatureEntityRepositoryGateway {
         coSignatureRepository.save(entity);
     }
 
+    public Set<ReportCoSignatureEntity> findByReport(String organisationId, String reportId) {
+        return coSignatureRepository.findByOrganisationIdAndReportId(organisationId, reportId);
+    }
+
     @Transactional
     public void store(ReportCoSignatureEntity entity) {
         coSignatureRepository.save(entity);

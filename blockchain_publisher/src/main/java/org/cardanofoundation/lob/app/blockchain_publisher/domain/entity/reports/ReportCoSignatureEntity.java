@@ -1,6 +1,7 @@
 package org.cardanofoundation.lob.app.blockchain_publisher.domain.entity.reports;
 
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDateTime;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
@@ -89,6 +90,16 @@ public class ReportCoSignatureEntity extends CommonDateOnlyLockableEntity implem
             @AttributeOverride(name = "publishRetry", column = @Column(name = "l1_publish_retry"))
     })
     private L1SubmissionData l1SubmissionData;
+
+    /** Block the transaction landed in (LOB-2526), set by the watchdog once it is on-chain. */
+    @Column(name = "l1_block_height")
+    @Nullable
+    private Long blockHeight;
+
+    /** Time of that block, UTC (LOB-2526). */
+    @Column(name = "l1_block_time")
+    @Nullable
+    private LocalDateTime blockTime;
 
     /** Deterministic per (set, signer): a redelivered publish event finds the same row. */
     public static String idFor(String setId, String aid) {

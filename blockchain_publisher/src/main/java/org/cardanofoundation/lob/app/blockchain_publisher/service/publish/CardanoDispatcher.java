@@ -16,6 +16,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.bloxbean.cardano.client.api.exception.ApiException;
+import com.bloxbean.cardano.client.transaction.util.TransactionUtil;
 import io.vavr.control.Either;
 
 import org.cardanofoundation.lob.app.blockchain_common.BlockchainException;
@@ -24,6 +25,7 @@ import org.cardanofoundation.lob.app.blockchain_publisher.domain.core.L1Submissi
 import org.cardanofoundation.lob.app.blockchain_publisher.domain.entity.txs.L1SubmissionData;
 import org.cardanofoundation.lob.app.blockchain_publisher.domain.publish.PublishableEntity;
 import org.cardanofoundation.lob.app.blockchain_publisher.service.transation_submit.TransactionSubmissionService;
+import org.cardanofoundation.lob.app.blockchain_reader.BlockchainReaderPublicApiIF;
 import org.cardanofoundation.lob.app.organisation.OrganisationPublicApi;
 import org.cardanofoundation.lob.app.organisation.domain.entity.Organisation;
 
@@ -41,6 +43,7 @@ public class CardanoDispatcher {
     private final OrganisationPublicApi organisationPublicApi;
     private final TransactionSubmissionService transactionSubmissionService;
     private final L1SubmissionDataUpdater l1SubmissionDataUpdater;
+    private final BlockchainReaderPublicApiIF blockchainReaderPublicApi;
 
     @Value("${lob.blockchain_publisher.dispatcher.pullBatchSize:50}")
     private int pullBatchSize = 50;
@@ -83,7 +86,12 @@ public class CardanoDispatcher {
         }
 
         try {
-            Either<ProblemDetail, Optional<L1Batch<E>>> builtE = module.buildL1Transaction(organisationId, unit);
+            Set<E> toSend = module.tracksSubmittedTransactions() ? notYetOnChain(module, organisationId, unit) : unit;
+            if (toSend.isEmpty()) {
+                return;
+            }
+
+            Either<ProblemDetail, Optional<L1Batch<E>>> builtE = module.buildL1Transaction(organisationId, toSend);
 
             if (builtE.isLeft() || builtE.get().isEmpty()) {
                 String reason = builtE.isLeft() ? builtE.getLeft().getDetail() : "Empty response";
@@ -93,7 +101,11 @@ public class CardanoDispatcher {
             }
 
             L1Batch<E> batch = builtE.get().orElseThrow();
-            submitAndUpdate(module, organisationId, batch);
+            if (module.tracksSubmittedTransactions()) {
+                submitTracked(module, organisationId, batch);
+            } else {
+                submitAndUpdate(module, organisationId, batch);
+            }
         } catch (ApiException | BlockchainException e) {
             log.error("Error sending '{}' on chain and / or updating db", module.type(), e);
             applyFailure(module, organisationId, unit, e.getMessage());
@@ -129,6 +141,109 @@ public class CardanoDispatcher {
         module.notifyLedgerUpdate(organisationId, batch.submitted());
 
         log.info("'{}' submitted to blockchain, l1Submission:{}", module.type(), l1Submission);
+    }
+
+    /**
+     * LOB-2526: the hash is stored as soon as the node accepts the transaction. Waiting for the confirmation is
+     * best effort: if it fails (node restarting, timeout), the entity stays SUBMITTED with its hash and the watchdog
+     * confirms or rolls it back, instead of the send being counted as failed and the hash lost.
+     */
+    private <E extends PublishableEntity> void submitTracked(CardanoPublishable<E> module,
+                                                             String organisationId,
+                                                             L1Batch<E> batch) {
+        String txHash;
+        try {
+            txHash = transactionSubmissionService.submitTransaction(batch.serialisedTxData());
+        } catch (Exception e) {
+            // "already included" / "inputs spent": the node may be rejecting this exact transaction because it landed
+            String builtTxHash = txHashOf(batch.serialisedTxData());
+            if (builtTxHash != null && isOnChain(builtTxHash)) {
+                log.warn("'{}' tx {} was rejected but is already on-chain, keeping it as submitted", module.type(), builtTxHash);
+                markSubmitted(module, organisationId, batch.submitted(), builtTxHash, batch.creationSlot(), Optional.empty());
+                return;
+            }
+            throw e;
+        }
+
+        markSubmitted(module, organisationId, batch.submitted(), txHash, batch.creationSlot(), Optional.empty());
+
+        try {
+            L1Submission confirmation = transactionSubmissionService.awaitConfirmation(txHash, batch.receiverAddress());
+            if (confirmation.absoluteSlot().isPresent()) {
+                markSubmitted(module, organisationId, batch.submitted(), txHash, batch.creationSlot(), confirmation.absoluteSlot());
+            }
+        } catch (Exception e) {
+            log.warn("'{}' tx {} was accepted by the node, but waiting for its confirmation failed: {}. The watchdog will follow it up.",
+                    module.type(), txHash, e.getMessage());
+        }
+    }
+
+    /**
+     * LOB-2526: a row that already carries a hash (e.g. reset for another try) is only sent again if that
+     * transaction isn't on-chain, so a landed transaction is never published twice. Rows found on-chain are marked
+     * SUBMITTED (the watchdog finalises them); the rest are returned to be sent.
+     */
+    private <E extends PublishableEntity> Set<E> notYetOnChain(CardanoPublishable<E> module,
+                                                               String organisationId,
+                                                               Set<E> unit) {
+        Set<E> onChain = new HashSet<>();
+        for (E entity : unit) {
+            Optional<L1SubmissionData> previous = entity.getL1SubmissionData();
+            Optional<String> previousHash = previous.flatMap(L1SubmissionData::getTransactionHash);
+            if (previousHash.isPresent() && isOnChain(previousHash.get())) {
+                Long creationSlot = previous.flatMap(L1SubmissionData::getCreationSlot).orElse(null);
+                entity.setL1SubmissionData(Optional.of(L1SubmissionData.builder()
+                        .transactionHash(previousHash.get())
+                        .creationSlot(creationSlot)
+                        .absoluteSlot(previous.flatMap(L1SubmissionData::getAbsoluteSlot).orElse(null))
+                        .publishStatus(SUBMITTED)
+                        .build()));
+                module.store(entity);
+                onChain.add(entity);
+                log.info("'{}' previous tx {} is already on-chain, not sending it again", module.type(), previousHash.get());
+            }
+        }
+        if (!onChain.isEmpty()) {
+            module.notifyLedgerUpdate(organisationId, onChain);
+        }
+
+        Set<E> remaining = new HashSet<>(unit);
+        remaining.removeAll(onChain);
+
+        return remaining;
+    }
+
+    private static String txHashOf(byte[] serialisedTx) {
+        try {
+            return TransactionUtil.getTxHash(serialisedTx);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private boolean isOnChain(String txHash) {
+        try {
+            return blockchainReaderPublicApi.getTxDetails(txHash).map(Optional::isPresent).getOrElse(false);
+        } catch (Exception e) {
+            log.warn("Could not check whether tx {} is on-chain: {}", txHash, e.getMessage());
+            return false;
+        }
+    }
+
+    private <E extends PublishableEntity> void markSubmitted(CardanoPublishable<E> module, String organisationId,
+                                                             Set<E> entities, String txHash, long creationSlot,
+                                                             Optional<Long> absoluteSlot) {
+        for (E entity : entities) {
+            entity.setL1SubmissionData(Optional.of(L1SubmissionData.builder()
+                    .transactionHash(txHash)
+                    .absoluteSlot(absoluteSlot.orElse(null))
+                    .creationSlot(creationSlot)
+                    .publishStatus(SUBMITTED)
+                    .build()));
+            module.store(entity);
+        }
+        module.notifyLedgerUpdate(organisationId, entities);
+        log.info("'{}' submitted to blockchain, txHash:{}, confirmed slot:{}", module.type(), txHash, absoluteSlot.orElse(null));
     }
 
     private <E extends PublishableEntity> void applyFailure(CardanoPublishable<E> module,

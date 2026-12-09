@@ -24,6 +24,7 @@ import org.mockito.ArgumentCaptor;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import org.cardanofoundation.lob.app.blockchain_common.domain.LedgerDispatchStatus;
 import org.cardanofoundation.lob.app.blockchain_common.domain.events.AttestedPublishBatch;
 import org.cardanofoundation.lob.app.keri_attestation.publishing_set.AttestationMode;
 import org.cardanofoundation.lob.app.keri_attestation.publishing_set.PreparedPublishingSet;
@@ -32,6 +33,7 @@ import org.cardanofoundation.lob.app.keri_attestation.publishing_set.PublishingS
 import org.cardanofoundation.lob.app.reporting.dto.AttestationPolicyView;
 import org.cardanofoundation.lob.app.reporting.dto.ReportResponseDto;
 import org.cardanofoundation.lob.app.reporting.dto.events.PublishReportEvent;
+import org.cardanofoundation.lob.app.reporting.dto.events.RetryReportBroadcastEvent;
 import org.cardanofoundation.lob.app.reporting.mapper.ReportMapper;
 import org.cardanofoundation.lob.app.reporting.model.entity.ReportEntity;
 import org.cardanofoundation.lob.app.reporting.model.entity.ReportTemplateEntity;
@@ -78,7 +80,7 @@ class ReportAttestedPublishServiceTest {
         when(policyGuard.isVleiConfigured(anyString())).thenReturn(true);
 
         service = new ReportAttestedPublishService(reportRepository, mapper, securityHelper,
-                new ReportAttestedPublisher(reportRepository, users, eventPublisher), apiProvider, policyGuard);
+                new ReportAttestedPublisher(reportRepository, users, eventPublisher), apiProvider, policyGuard, eventPublisher);
         // default: the set is still waiting for its signature (not yet published server-side)
         when(publishingSetApi.get(anyString(), anyString())).thenReturn(Either.right(new PreparedPublishingSet(
                 "set-1", "REPORT", List.of("report-1"), 1, 1, "Eroot", PublishingSetState.PREPARED, java.time.LocalDateTime.now().plusHours(1),
@@ -206,6 +208,46 @@ class ReportAttestedPublishServiceTest {
 
         assertThat(view.requiredSignatures()).isEqualTo(2);
         assertThat(view.vleiConfigured()).isFalse();
+    }
+
+    @Test
+    void retryBroadcast_failedReport_asksThePublisherToSendAgain() {
+        report.setLedgerDispatchApproved(true);
+        report.setLedgerDispatchStatus(LedgerDispatchStatus.FAILED);
+        when(reportRepository.findByOrganisationIdAndId(ORG, "report-1")).thenReturn(Optional.of(report));
+
+        assertThat(service.retryBroadcast(ORG, "report-1").isRight()).isTrue();
+
+        ArgumentCaptor<Object> event = ArgumentCaptor.forClass(Object.class);
+        verify(eventPublisher).publishEvent(event.capture());
+        assertThat(event.getValue()).isInstanceOfSatisfying(RetryReportBroadcastEvent.class, retry -> {
+            assertThat(retry.getOrganisationId()).isEqualTo(ORG);
+            assertThat(retry.getReportId()).isEqualTo("report-1");
+            assertThat(retry.getRequestedBy()).isEqualTo(USER);
+        });
+    }
+
+    @Test
+    void retryBroadcast_isRefusedUnlessTheBroadcastFailed() {
+        report.setLedgerDispatchApproved(true);
+        report.setLedgerDispatchStatus(LedgerDispatchStatus.FINALIZED);
+        when(reportRepository.findByOrganisationIdAndId(ORG, "report-1")).thenReturn(Optional.of(report));
+
+        assertThat(service.retryBroadcast(ORG, "report-1").getLeft().getTitle())
+                .isEqualTo(ReportAttestedPublishService.REPORT_BROADCAST_NOT_FAILED);
+
+        report.setLedgerDispatchApproved(false);
+        report.setLedgerDispatchStatus(LedgerDispatchStatus.FAILED);
+        assertThat(service.retryBroadcast(ORG, "report-1").getLeft().getTitle())
+                .isEqualTo(ReportAttestedPublishService.REPORT_BROADCAST_NOT_FAILED);
+        verify(eventPublisher, never()).publishEvent(any());
+    }
+
+    @Test
+    void retryBroadcast_unknownReport_isNotFound() {
+        when(reportRepository.findByOrganisationIdAndId(ORG, "nope")).thenReturn(Optional.empty());
+
+        assertThat(service.retryBroadcast(ORG, "nope").getLeft().getStatus()).isEqualTo(404);
     }
 
     @Test
