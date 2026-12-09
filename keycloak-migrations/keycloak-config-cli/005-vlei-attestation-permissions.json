@@ -1,0 +1,81 @@
+{
+  "realm": "reeve-master",
+  "roles": {
+    "realm": [
+      {
+        "name": "org_admin",
+        "description": "Edit the organisation details, currencies and vLEI attestation settings.",
+        "composite": true,
+        "composites": {
+          "client": {
+            "reeve-api": [
+              "organization_details:edit",
+              "currencies:create",
+              "currencies:edit",
+              "attestation_settings:view",
+              "attestation_settings:edit"
+            ]
+          }
+        }
+      },
+      {
+        "name": "reports_publisher",
+        "description": "Reporting module: publish/reject reports, attest them with vLEI.",
+        "composite": true,
+        "composites": {
+          "client": {
+            "reeve-api": [
+              "reports:publish_view",
+              "reports:publish",
+              "reports:reject",
+              "reports:attest",
+              "attestation_settings:view",
+              "vlei_wallet:use"
+            ]
+          }
+        }
+      },
+      {
+        "name": "document_vault_publisher",
+        "description": "Document vault module: publish documents on-chain and attest them with KERI.",
+        "composite": true,
+        "composites": {
+          "client": {
+            "reeve-api": [
+              "document_vault:publish",
+              "vlei_wallet:use"
+            ]
+          }
+        }
+      }
+    ],
+    "client": {
+      "reeve-api": [
+        {
+          "name": "reports:attest",
+          "description": "attest on reports (reporting)",
+          "composite": false,
+          "clientRole": true
+        },
+        {
+          "name": "attestation_settings:view",
+          "description": "view on attestation_settings (transactions, reporting, funding)",
+          "composite": false,
+          "clientRole": true
+        },
+        {
+          "name": "attestation_settings:edit",
+          "description": "edit on attestation_settings (transactions, reporting, funding)",
+          "composite": false,
+          "clientRole": true
+        },
+        {
+          "name": "vlei_wallet:use",
+          "description": "use on vlei_wallet (transactions, reporting, funding, document_vault)",
+          "composite": false,
+          "clientRole": true
+        }
+      ]
+    }
+  }
+}

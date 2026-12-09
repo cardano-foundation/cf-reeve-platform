@@ -656,14 +656,16 @@
         },
         {
           "name": "org_admin",
-          "description": "Edit the organisation details and currencies.",
+          "description": "Edit the organisation details, currencies and vLEI attestation settings.",
           "composite": true,
           "composites": {
             "client": {
               "reeve-api": [
                 "organization_details:edit",
                 "currencies:create",
-                "currencies:edit"
+                "currencies:edit",
+                "attestation_settings:view",
+                "attestation_settings:edit"
               ]
             }
           }
@@ -864,14 +866,17 @@
         },
         {
           "name": "reports_publisher",
-          "description": "Reporting module: publish/reject reports.",
+          "description": "Reporting module: publish/reject reports, attest them with vLEI.",
           "composite": true,
           "composites": {
             "client": {
               "reeve-api": [
                 "reports:publish_view",
                 "reports:publish",
-                "reports:reject"
+                "reports:reject",
+                "reports:attest",
+                "attestation_settings:view",
+                "vlei_wallet:use"
               ]
             }
           }
@@ -921,7 +926,8 @@
           "composites": {
             "client": {
               "reeve-api": [
-                "document_vault:publish"
+                "document_vault:publish",
+                "vlei_wallet:use"
               ]
             }
           }
@@ -1190,6 +1196,12 @@
             "clientRole": true
           },
           {
+            "name": "reports:attest",
+            "description": "attest on reports (reporting)",
+            "composite": false,
+            "clientRole": true
+          },
+          {
             "name": "report_templates:view",
             "description": "view on report_templates (reporting)",
             "composite": false,
@@ -1318,6 +1330,24 @@
           {
             "name": "organization_details:edit",
             "description": "edit on organization_details (core)",
+            "composite": false,
+            "clientRole": true
+          },
+          {
+            "name": "attestation_settings:view",
+            "description": "view on attestation_settings (transactions, reporting, funding)",
+            "composite": false,
+            "clientRole": true
+          },
+          {
+            "name": "attestation_settings:edit",
+            "description": "edit on attestation_settings (transactions, reporting, funding)",
+            "composite": false,
+            "clientRole": true
+          },
+          {
+            "name": "vlei_wallet:use",
+            "description": "use on vlei_wallet (transactions, reporting, funding, document_vault)",
             "composite": false,
             "clientRole": true
           },

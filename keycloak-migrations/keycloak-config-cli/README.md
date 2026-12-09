@@ -54,6 +54,18 @@ removed.
   declared differently in two files would lose and regain the permission on every
   run. Keep the two in step when changing `reports_viewer`.
 
+[`005-vlei-attestation-permissions.json`](005-vlei-attestation-permissions.json):
+
+- creates the permissions `reports:attest` (sign a report with the organisation's vLEI
+  before publishing it), `attestation_settings:view` / `:edit` (the organisation's vLEI
+  attestation settings) and `vlei_wallet:use` (pair a vLEI wallet, present the credential and
+  run a signing ceremony; which record may be signed is checked per module);
+- gives `reports_publisher` the permissions `reports:attest`, `attestation_settings:view` and
+  `vlei_wallet:use`, `document_vault_publisher` the permission `vlei_wallet:use`, and
+  `org_admin` the permissions `attestation_settings:view` and `:edit`. As in `004`, each
+  role's whole `composites` list is declared, and `003` declares the same lists: keep them in
+  step when changing either role.
+
 [`one-time/cardano-foundation-group-migration.json`](one-time/cardano-foundation-group-migration.json)
 runs **once**, after the migrations above. It creates the group tree and moves the
 `auditor`, `accountant`, `manager` and `admin` users to their preset. See

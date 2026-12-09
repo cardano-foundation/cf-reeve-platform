@@ -24,7 +24,8 @@ class ReevePermissionsTest {
     void bindsTheModulesAndPermissions() {
         assertThat(catalogue.isConfigured()).isTrue();
         assertThat(catalogue.getModules()).containsExactly("transactions", "reporting", "funding", "document_vault");
-        assertThat(catalogue.getPermissions()).hasSize(78).contains("document_vault:publish", "document_vault:delete_any", "transactions:view", "reports:publish", "organisations:create");
+        assertThat(catalogue.getPermissions()).hasSize(82).contains("document_vault:publish", "document_vault:delete_any", "transactions:view", "reports:publish",
+                "organisations:create", "reports:attest", "attestation_settings:view", "attestation_settings:edit", "vlei_wallet:use");
         assertThat(catalogue.getPlatformGroup()).isEqualTo("platform");
     }
 
@@ -73,7 +74,7 @@ class ReevePermissionsTest {
         try (ConfigurableApplicationContext context = new SpringApplicationBuilder(PermissionCatalogue.class)
                 .web(WebApplicationType.NONE)
                 .run()) {
-            assertThat(context.getBean(PermissionCatalogue.class).getPermissions()).hasSize(78);
+            assertThat(context.getBean(PermissionCatalogue.class).getPermissions()).hasSize(82);
         }
     }
 
