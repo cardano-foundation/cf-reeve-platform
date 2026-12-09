@@ -28,6 +28,7 @@ import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
+import org.cardanofoundation.lob.app.blockchain_common.domain.events.AttestedPublishBatch;
 import org.cardanofoundation.lob.app.blockchain_publisher.domain.entity.txs.L1SubmissionData;
 import org.cardanofoundation.lob.app.blockchain_publisher.domain.publish.PublishableEntity;
 import org.cardanofoundation.lob.app.reporting.model.enums.DataMode;
@@ -64,6 +65,20 @@ public class ReportEntity extends CommonDateOnlyEntity implements Persistable<St
     private Map<String, Object> reportData;
 
     private String reportStandard;
+
+    /**
+     * Set only for a report published with a vLEI attestation (Publish &amp; Attest). The publisher then
+     * publishes {@code attestation.metadataCborHex()} verbatim instead of building the manifest at
+     * dispatch, plus a label-170 set attestation. Null = plain report, today's path.
+     */
+    @Nullable
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "attestation", columnDefinition = "jsonb")
+    private AttestedPublishBatch attestation;
+
+    public Optional<AttestedPublishBatch> getAttestation() {
+        return Optional.ofNullable(attestation);
+    }
 
     @Nullable
     @Embedded

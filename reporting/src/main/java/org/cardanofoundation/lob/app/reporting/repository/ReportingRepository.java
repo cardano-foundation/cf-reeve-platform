@@ -27,6 +27,15 @@ public interface ReportingRepository extends JpaRepository<ReportEntity, String>
 
     Optional<ReportEntity> findByOrganisationIdAndId(String organisationId, String id);
 
+    /**
+     * Row lock for the attested publish: two concurrent publishes must not both see the report
+     * unpublished and both fire the irreversible publish event.
+     */
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT r FROM ReportEntity r WHERE r.organisationId = :organisationId AND r.id = :id")
+    Optional<ReportEntity> findByOrganisationIdAndIdForUpdate(@Param("organisationId") String organisationId,
+                                                              @Param("id") String id);
+
     @Query("SELECT r FROM ReportEntity r WHERE r.organisationId = :organisationId " +
             "AND r.reportTemplate.id = :reportTemplateId " +
             "AND r.intervalType = :intervalType " +

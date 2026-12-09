@@ -316,6 +316,28 @@ class KeriNotificationCorrelatorTest {
         inOrder.verify(notifications).delete(NOTIFICATION_ID);
     }
 
+    @Test
+    void markAndDelete_aNotificationAlreadyGone_isNotAnError_theStepItFollowsAlreadySucceeded() {
+        // Live 2026-12-05: KERIA answered 404 "no notification to mark as read" after a successful
+        // credential step, and the request failed with a 500 although the credential was validated.
+        doThrow(id.veridian.signify.exception.SignifyAgentException.from("PUT", "/notifications/" + NOTIFICATION_ID, 404,
+                "{\"msg\": \"no notification to mark as read for " + NOTIFICATION_ID + "\"}"))
+                .when(notifications).mark(NOTIFICATION_ID);
+
+        correlator.markAndDelete(NOTIFICATION_ID);
+
+        verify(notifications, never()).delete(anyString());
+    }
+
+    @Test
+    void markAndDelete_anotherAgentError_stillFails() {
+        doThrow(id.veridian.signify.exception.SignifyAgentException.from("PUT", "/notifications/" + NOTIFICATION_ID, 500,
+                "{}")).when(notifications).mark(NOTIFICATION_ID);
+
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class,
+                () -> correlator.markAndDelete(NOTIFICATION_ID));
+    }
+
     // --- interruption: restore the flag, never swallow it ---
 
     @Test

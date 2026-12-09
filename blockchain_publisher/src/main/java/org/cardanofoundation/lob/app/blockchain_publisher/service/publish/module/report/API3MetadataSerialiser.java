@@ -1,11 +1,7 @@
 package org.cardanofoundation.lob.app.blockchain_publisher.service.publish.module.report;
 
-
-import java.math.BigDecimal;
-import java.math.BigInteger;
 import java.time.Clock;
 import java.time.Instant;
-import java.util.Map;
 import java.util.Optional;
 
 import lombok.RequiredArgsConstructor;
@@ -13,156 +9,51 @@ import lombok.extern.slf4j.Slf4j;
 
 import org.springframework.stereotype.Service;
 
-import com.bloxbean.cardano.client.metadata.MetadataBuilder;
 import com.bloxbean.cardano.client.metadata.MetadataMap;
 
 import org.cardanofoundation.lob.app.blockchain_common.service_assistance.L1MetadataSections;
+import org.cardanofoundation.lob.app.blockchain_common.service_assistance.ReportManifest;
 import org.cardanofoundation.lob.app.blockchain_publisher.domain.entity.reports.ReportEntity;
 import org.cardanofoundation.lob.app.blockchain_publisher.domain.entity.txs.Organisation;
 import org.cardanofoundation.lob.app.organisation.OrganisationPublicApi;
-import org.cardanofoundation.lob.app.support.calc.BigDecimals;
 
+/**
+ * Plain (unattested) report manifest, built at dispatch time. The body is {@link ReportManifest}, shared
+ * with the API tier that freezes attested reports; only the dispatch-time {@code metadata} header is here.
+ */
 @Service
 @RequiredArgsConstructor
 @Slf4j
 public class API3MetadataSerialiser {
     private final OrganisationPublicApi organisationPublicApi;
-    public static final String VERSION = "1.3";
+    public static final String VERSION = ReportManifest.VERSION;
     private final Clock clock;
 
     public MetadataMap serialiseToMetadataMap(ReportEntity reportEntity,
                                               long creationSlot) {
-        MetadataMap globalMetadataMap = MetadataBuilder.createMap();
-        globalMetadataMap.put("metadata", createMetadataSection(creationSlot));
         Optional<org.cardanofoundation.lob.app.organisation.domain.entity.Organisation> byOrganisationId =
                 organisationPublicApi.findByOrganisationId(reportEntity.getOrganisationId());
-        if (byOrganisationId.isPresent()) {
-            Organisation organisation = Organisation.fromOrganisationEntity(byOrganisationId.get());
-            globalMetadataMap.put("org", serialiseOrganisation(organisation));
-        } else {
+        if (byOrganisationId.isEmpty()) {
             throw new IllegalArgumentException("Organisation not found for id: %s".formatted(reportEntity.getOrganisationId()));
         }
-        globalMetadataMap.put("type", "REPORT");
-        globalMetadataMap.put("subType", reportEntity.getReportTemplateType().name());
-        globalMetadataMap.put("interval", reportEntity.getIntervalType().name());
-        globalMetadataMap.put("year", String.valueOf(reportEntity.getYear()));
-        globalMetadataMap.put("mode", reportEntity.getDataMode().name());
-        globalMetadataMap.put("ver", BigInteger.valueOf(reportEntity.getReportVer()));
-        globalMetadataMap.put("period", BigInteger.valueOf(reportEntity.getPeriod()));
-        if (reportEntity.getReportStandard() != null) {
-            // Omitted for legacy templates that predate this field, rather than publishing an empty/null value on-chain.
-            // Published as "accounting_regime" up to metadata version 1.2; renamed to "standard" in 1.3.
-            globalMetadataMap.put("standard", reportEntity.getReportStandard());
-        }
-        MetadataMap dataMap = MetadataBuilder.createMap();
-        globalMetadataMap.put("data", createRecursiveMetadataSection(dataMap, reportEntity.getReportData()));
-        return globalMetadataMap;
+        Organisation organisation = Organisation.fromOrganisationEntity(byOrganisationId.get());
+
+        return ReportManifest.toMetadataMap(
+                L1MetadataSections.metadataSection(creationSlot, Instant.now(clock), VERSION),
+                L1MetadataSections.orgSection(
+                        organisation.getId(),
+                        organisation.getName(),
+                        organisation.getTaxIdNumber(),
+                        organisation.getCurrencyId(),
+                        organisation.getCountryCode()),
+                new ReportManifest.Fields(
+                        reportEntity.getReportTemplateType().name(),
+                        reportEntity.getIntervalType().name(),
+                        reportEntity.getYear(),
+                        reportEntity.getDataMode().name(),
+                        reportEntity.getReportVer(),
+                        reportEntity.getPeriod(),
+                        reportEntity.getReportStandard(),
+                        reportEntity.getReportData()));
     }
-
-    /**
-     * Serialises reportData recursively. New format embeds fieldOrder with named keys:
-     *   - Leaf field value is {"v": normalised_decimal, "_o": fieldOrder} — "v" = value, "_o" = order.
-     *   - Section map contains "_o" for the section's own fieldOrder alongside its children.
-     * Old format (plain numeric values / plain section maps) is also handled for backward compatibility.
-     */
-    private MetadataMap createRecursiveMetadataSection(MetadataMap metadataMap, Map<String, Object> data) {
-        data.forEach((key, value) -> {
-            if ("_o".equals(key)) {
-                metadataMap.put("_o", toBigInteger(value));
-                return;
-            }
-
-            String snakeKey = toLowerSnakeCase(key);
-            processDataValue(metadataMap, snakeKey, value);
-        });
-
-        return metadataMap;
-    }
-
-    private void processDataValue(MetadataMap metadataMap, String snakeKey, Object value) {
-        if (value == null) {
-            log.debug("Null value for key: {}", snakeKey);
-        } else if (value instanceof Map<?, ?> childMapRaw) {
-            @SuppressWarnings("unchecked")
-            Map<String, Object> childMap = (Map<String, Object>) childMapRaw;
-            if (childMap.containsKey("v")) {
-                processNewFormatLeaf(metadataMap, snakeKey, childMap);
-            } else {
-                processSection(metadataMap, snakeKey, childMap);
-            }
-        } else {
-            processOldFormatLeaf(metadataMap, snakeKey, value);
-        }
-    }
-
-    private void processNewFormatLeaf(MetadataMap metadataMap, String snakeKey, Map<String, Object> childMap) {
-        MetadataMap leafMap = MetadataBuilder.createMap();
-        addLeafValue(leafMap, childMap.get("v"));
-        if (childMap.containsKey("_o")) {
-            leafMap.put("_o", toBigInteger(childMap.get("_o")));
-        }
-        metadataMap.put(snakeKey, leafMap);
-    }
-
-    private void processSection(MetadataMap metadataMap, String snakeKey, Map<String, Object> childMap) {
-        MetadataMap childMetadataMap = MetadataBuilder.createMap();
-        createRecursiveMetadataSection(childMetadataMap, childMap);
-        metadataMap.put(snakeKey, childMetadataMap);
-    }
-
-    private void processOldFormatLeaf(MetadataMap metadataMap, String snakeKey, Object value) {
-        String normalised = switch (value) {
-            case Integer integerValue -> BigDecimals.normaliseString(BigDecimal.valueOf(integerValue));
-            case Long longValue -> BigDecimals.normaliseString(BigDecimal.valueOf(longValue));
-            case Double doubleValue -> BigDecimals.normaliseString(BigDecimal.valueOf(doubleValue));
-            default -> throw new IllegalArgumentException("Unsupported data type in report data: %s".formatted(value.getClass().getName()));
-        };
-        metadataMap.put(snakeKey, normalised);
-    }
-
-    private void addLeafValue(MetadataMap leafMap, Object value) {
-        if (value == null) {
-            log.debug("Null leaf value, skipping");
-        } else if (value instanceof Integer integerValue) {
-            leafMap.put("v", BigDecimals.normaliseString(BigDecimal.valueOf(integerValue)));
-        } else if (value instanceof Long longValue) {
-            leafMap.put("v", BigDecimals.normaliseString(BigDecimal.valueOf(longValue)));
-        } else if (value instanceof Double doubleValue) {
-            leafMap.put("v", BigDecimals.normaliseString(BigDecimal.valueOf(doubleValue)));
-        } else if (value instanceof String strValue) {
-            leafMap.put("v", strValue);
-        } else {
-            throw new IllegalArgumentException("Unsupported leaf type in report data: %s".formatted(value.getClass().getName()));
-        }
-    }
-
-    private BigInteger toBigInteger(Object value) {
-        if (value instanceof Integer i) return BigInteger.valueOf(i);
-        if (value instanceof Long l) return BigInteger.valueOf(l);
-        return BigInteger.ZERO;
-    }
-
-    private String toLowerSnakeCase(String input) {
-        if (input == null || input.isEmpty()) return input;
-
-        return input
-                .replaceAll("([a-z])([A-Z])", "$1_$2")
-                .replaceAll("([A-Z])([A-Z][a-z])", "$1_$2")
-                .replaceAll(" ", "_")
-                .toLowerCase();
-    }
-
-    private MetadataMap createMetadataSection(long creationSlot) {
-        return L1MetadataSections.metadataSection(creationSlot, Instant.now(clock), VERSION);
-    }
-
-    private static MetadataMap serialiseOrganisation(org.cardanofoundation.lob.app.blockchain_publisher.domain.entity.txs.Organisation organisation) {
-        return L1MetadataSections.orgSection(
-                organisation.getId(),
-                organisation.getName(),
-                organisation.getTaxIdNumber(),
-                organisation.getCurrencyId(),
-                organisation.getCountryCode());
-    }
-
 }

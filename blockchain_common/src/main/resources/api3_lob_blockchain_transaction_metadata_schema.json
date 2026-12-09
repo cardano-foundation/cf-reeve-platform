@@ -76,9 +76,27 @@
         },
         "timestamp": {
           "$ref": "#/definitions/timestampPattern"
+        },
+        "module": {
+          "type": "string"
+        },
+        "submitted_at": {
+          "$ref": "#/definitions/timestampPattern"
+        },
+        "set_id": {
+          "type": "string"
+        },
+        "lei": {
+          "type": "string",
+          "pattern": "^[A-Z0-9]{18}[0-9]{2}$"
         }
       },
-      "required": ["creation_slot", "version", "timestamp"]
+      "description": "Plain reports (1.x) carry the dispatch-time creation_slot and timestamp. Reports published with a vLEI attestation (2.x, PROVISIONAL) carry nothing decided at dispatch: module, submitted_at, set_id and, once organisations have one, lei.",
+      "required": ["version"],
+      "anyOf": [
+        { "required": ["creation_slot", "timestamp"] },
+        { "required": ["module", "submitted_at", "set_id"] }
+      ]
     },
     "org": {
       "type": "object",

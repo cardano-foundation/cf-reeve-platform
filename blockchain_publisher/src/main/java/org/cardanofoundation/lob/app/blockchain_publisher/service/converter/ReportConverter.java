@@ -30,6 +30,7 @@ public class ReportConverter {
                 .dataMode(event.getDataMode())
                 .reportData(event.getReportData())
                 .reportStandard(event.getReportStandard())
+                .attestation(event.getAttestation())
                 .l1SubmissionData(L1SubmissionData.builder()
                 .publishStatus(blockchainPublishStatusMapper.convert(event.getDispatchStatus()))
                 .build())

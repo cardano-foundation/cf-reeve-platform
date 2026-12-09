@@ -12,6 +12,7 @@ import lombok.Setter;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
 import org.cardanofoundation.lob.app.blockchain_common.domain.LedgerDispatchStatus;
+import org.cardanofoundation.lob.app.blockchain_common.domain.events.AttestedPublishBatch;
 import org.cardanofoundation.lob.app.reporting.model.entity.ReportEntity;
 import org.cardanofoundation.lob.app.reporting.model.entity.ReportFieldEntity;
 import org.cardanofoundation.lob.app.reporting.model.enums.DataMode;
@@ -41,6 +42,8 @@ public class PublishReportEvent {
     private LedgerDispatchStatus dispatchStatus;
     private Map<String, Object> reportData;
     private String reportStandard;
+    /** Set only for a Publish &amp; Attest: the signed, frozen batch to publish verbatim. Null = plain publish. */
+    private AttestedPublishBatch attestation;
 
     public static PublishReportEvent fromEntity(ReportEntity reportEntity) {
         PublishReportEvent event = new PublishReportEvent();

@@ -11,6 +11,7 @@ import java.util.function.Consumer;
 
 import lombok.RequiredArgsConstructor;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.ProblemDetail;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -18,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 import io.vavr.control.Either;
 
 import org.cardanofoundation.lob.app.keri_attestation.config.KeriAttestationProperties;
+import org.cardanofoundation.lob.app.keri_attestation.domain.core.AttestationAnchoredEvent;
 import org.cardanofoundation.lob.app.keri_attestation.domain.core.CeremonyState;
 import org.cardanofoundation.lob.app.keri_attestation.domain.core.ConsumedAttestation;
 import org.cardanofoundation.lob.app.keri_attestation.domain.entity.KeriAttestationCeremonyEntity;
@@ -65,6 +67,7 @@ public class CeremonyService implements AttestationConsumptionApi {
     private final KeriIdentityLinkRepository identityLinkRepository;
     private final KeriAttestationProperties properties;
     private final AttestationTargetProviderRegistry targetProviderRegistry;
+    private final ApplicationEventPublisher eventPublisher;
 
     /**
      * Creates a ceremony, fast-forwarding its initial state from the caller's identity link so it never
@@ -263,6 +266,11 @@ public class CeremonyService implements AttestationConsumptionApi {
         ceremony.setState(to);
         ceremony.setUpdatedAt(LocalDateTime.now());
         ceremonyRepository.save(ceremony);
+        if (to == CeremonyState.ATTEST_ANCHORED) {
+            // Delivered to @TransactionalEventListener(AFTER_COMMIT) listeners once this transition commits.
+            eventPublisher.publishEvent(new AttestationAnchoredEvent(ceremony.getId(), ceremony.getTargetType(),
+                    ceremony.getTargetId(), ceremony.getOrganisationId(), ceremony.getUserId()));
+        }
         return true;
     }
 

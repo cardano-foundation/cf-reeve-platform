@@ -45,6 +45,7 @@ public class ReportEntityRepositoryGateway {
                     .orElse(true);
             if (notYetSubmitted) {
                 existingEntity.setReportData(reportEntity.getReportData());
+                existingEntity.setAttestation(reportEntity.getAttestation().orElse(null));
             }
         }
     }

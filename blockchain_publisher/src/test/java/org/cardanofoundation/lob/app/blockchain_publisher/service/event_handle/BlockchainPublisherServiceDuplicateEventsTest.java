@@ -106,4 +106,30 @@ class BlockchainPublisherServiceDuplicateEventsTest {
         Assertions.assertEquals(1, allEntities.size());
     }
 
+    @Test
+    void attestedReport_survivesTheJsonbColumnRoundTrip() {
+        org.cardanofoundation.lob.app.blockchain_common.domain.events.AttestedPublishBatch batch =
+                new org.cardanofoundation.lob.app.blockchain_common.domain.events.AttestedPublishBatch("set-1", 1, 3,
+                        "Eroot", List.of("Esib0", "Esib2"), "1447", "a1636b6579", "Eaid", "Esaid", "3");
+        org.cardanofoundation.lob.app.blockchain_publisher.domain.entity.reports.ReportEntity report =
+                org.cardanofoundation.lob.app.blockchain_publisher.domain.entity.reports.ReportEntity.builder()
+                        .id("report-attested-1")
+                        .organisationId("orgId")
+                        .reportTemplateType(org.cardanofoundation.lob.app.reporting.model.enums.ReportTemplateType.BALANCE_SHEET)
+                        .reportTemplateVer(1L)
+                        .reportVer(1L)
+                        .intervalType(org.cardanofoundation.lob.app.reporting.model.enums.IntervalType.YEAR)
+                        .period((short) 1)
+                        .year((short) 2025)
+                        .dataMode(org.cardanofoundation.lob.app.reporting.model.enums.DataMode.SYSTEM)
+                        .reportData(java.util.Map.of())
+                        .attestation(batch)
+                        .build();
+
+        reportEntityRepository.saveAndFlush(report);
+
+        Assertions.assertEquals(Optional.of(batch),
+                reportEntityRepository.findById("report-attested-1").orElseThrow().getAttestation());
+    }
+
 }
