@@ -106,9 +106,8 @@ public class ReportPublishingSetModule implements PublishingSetModule {
 
     static MetadataMap toAttestedManifest(ReportEntity report, Organisation org, PublishingSetContext context) {
         return ReportManifest.toMetadataMap(
-                // LEI: null until organisations carry one (LOB-2506).
                 L1MetadataSections.attestedSetMetadataSection(ReportManifest.ATTESTED_VERSION, ReportManifest.MODULE,
-                        context.submittedAt(), context.setId(), null),
+                        context.submittedAt(), context.setId(), org.getLei()),
                 L1MetadataSections.orgSection(report.getOrganisationId(), org.getName(), org.getTaxIdNumber(),
                         org.getCurrencyId(), org.getCountryCode()),
                 new ReportManifest.Fields(

@@ -79,6 +79,8 @@ class ReportingServiceTest {
     private ApplicationEventPublisher applicationEventPublisher;
     @Mock
     private org.cardanofoundation.lob.app.reporting.service.attestation.ReportPublishingLockGuard reportPublishingLockGuard;
+    @Mock
+    private org.cardanofoundation.lob.app.reporting.service.attestation.ReportAttestationPolicyGuard reportAttestationPolicyGuard;
 
     @InjectMocks
     private ReportingService reportingService;
@@ -863,6 +865,23 @@ class ReportingServiceTest {
         Either<ProblemDetail, ReportResponseDto> result = reportingService.publish(request);
 
         assertEquals("REPORT_LOCKED_FOR_ATTESTATION", result.getLeft().getTitle());
+        assertFalse(reportEntity.isLedgerDispatchApproved());
+        verify(applicationEventPublisher, never()).publishEvent(any());
+    }
+
+    @Test
+    void publish_whenAttestationIsMandatory_refusesThePlainPublishAndEmitsNothing() {
+        ReportIdRequest request = ReportIdRequest.builder().organisationId("org123").reportId("abc").build();
+        reportEntity.setReadyToPublish(true);
+        reportEntity.setOrganisationId("org123");
+        ProblemDetail required = ProblemDetail.forStatus(HttpStatus.CONFLICT);
+        required.setTitle("REPORT_ATTESTATION_REQUIRED");
+        when(reportRepository.findByOrganisationIdAndId("org123", "abc")).thenReturn(Optional.of(reportEntity));
+        when(reportAttestationPolicyGuard.checkPlainPublishAllowed("org123")).thenReturn(Optional.of(required));
+
+        Either<ProblemDetail, ReportResponseDto> result = reportingService.publish(request);
+
+        assertEquals("REPORT_ATTESTATION_REQUIRED", result.getLeft().getTitle());
         assertFalse(reportEntity.isLedgerDispatchApproved());
         verify(applicationEventPublisher, never()).publishEvent(any());
     }

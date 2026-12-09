@@ -53,6 +53,7 @@ import org.cardanofoundation.lob.app.reporting.model.enums.ReportTemplateType;
 import org.cardanofoundation.lob.app.reporting.model.enums.TermSide;
 import org.cardanofoundation.lob.app.reporting.repository.ReportTemplateRepository;
 import org.cardanofoundation.lob.app.reporting.repository.ReportingRepository;
+import org.cardanofoundation.lob.app.reporting.service.attestation.ReportAttestationPolicyGuard;
 import org.cardanofoundation.lob.app.reporting.service.attestation.ReportPublishingLockGuard;
 import org.cardanofoundation.lob.app.reporting.util.Constants;
 import org.cardanofoundation.lob.app.reporting.util.Helper;
@@ -71,6 +72,7 @@ public class ReportingService {
     private final AuthenticationUserService authenticationUserService;
     private final ApplicationEventPublisher applicationEventPublisher;
     private final ReportPublishingLockGuard reportPublishingLockGuard;
+    private final ReportAttestationPolicyGuard reportAttestationPolicyGuard;
 
     public ReportResponseDto create(ReportDto dto) {
         log.info("Creating report: {}", dto.getName());
@@ -857,6 +859,10 @@ public class ReportingService {
         Optional<ProblemDetail> lockedForAttestation = reportPublishingLockGuard.checkNotLocked(report.getId());
         if (lockedForAttestation.isPresent()) {
             return Either.left(lockedForAttestation.get());
+        }
+        Optional<ProblemDetail> attestationRequired = reportAttestationPolicyGuard.checkPlainPublishAllowed(report.getOrganisationId());
+        if (attestationRequired.isPresent()) {
+            return Either.left(attestationRequired.get());
         }
         report.setReportStandard(report.getReportTemplate().getReportStandard());
         report.setLedgerDispatchApproved(true);
