@@ -78,7 +78,7 @@ public class ProjectController {
                     schema = @Schema(implementation = ProjectView.class))})
     })
     @PostMapping(value = "/projects", produces = APPLICATION_JSON_VALUE, consumes = APPLICATION_JSON_VALUE)
-    @PreAuthorize("hasRole(@securityConfig.getManagerRole()) or hasRole(@securityConfig.getAdminRole())")
+    @PreAuthorize("hasRole(@securityConfig.getManagerRole()) or hasRole(@securityConfig.getAdminRole()) or hasRole(@securityConfig.getAccountantRole())")
     public ResponseEntity<ProjectView> createProjectWithMilestones(@Valid @RequestBody ProjectWithMilestonesCreateRequest request) {
         return Responses.respond(projectService.createWithMilestones(request), HttpStatus.CREATED);
     }
@@ -88,7 +88,7 @@ public class ProjectController {
                     schema = @Schema(implementation = ProjectView.class))})
     })
     @PutMapping(value = "/projects/{projectId}", produces = APPLICATION_JSON_VALUE, consumes = APPLICATION_JSON_VALUE)
-    @PreAuthorize("hasRole(@securityConfig.getManagerRole()) or hasRole(@securityConfig.getAdminRole())")
+    @PreAuthorize("hasRole(@securityConfig.getManagerRole()) or hasRole(@securityConfig.getAdminRole()) or hasRole(@securityConfig.getAccountantRole())")
     public ResponseEntity<ProjectView> updateProject(
             @PathVariable String projectId,
             @Valid @RequestBody ProjectUpdateRequest request) {
