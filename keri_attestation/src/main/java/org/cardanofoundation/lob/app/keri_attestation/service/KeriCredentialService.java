@@ -11,6 +11,8 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
+import javax.annotation.Nullable;
+
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
@@ -223,7 +225,7 @@ public class KeriCredentialService {
         boolean completed = ceremonyService.completeStep(ceremonyId, generation, CeremonyState.CREDENTIAL_REQUESTED,
                 CeremonyState.CREDENTIAL_RECEIVED,
                 c -> persistCredentialIfIdentityStillCurrent(userId, bindingVersion, finalCredentialSaid,
-                        finalSchemaSaid));
+                        finalSchemaSaid, holderName(vc.claims()), vc.schemaName()));
         if (!completed) {
             // Stale CAS (a concurrent retry superseded this attempt) — the link must not be written
             // either (the mutator above never runs), and the grant notification must be left alone: the
@@ -684,8 +686,28 @@ public class KeriCredentialService {
      * the same row, and without the lock the two could interleave into a row that is a mix of the old
      * and new identity (e.g. a relinked {@code aid} with a credential that belongs to the old AID).
      */
+    /**
+     * The holder's name as the credential states it (LOB-2534): vLEI role credentials carry {@code personLegalName};
+     * other schemas may carry a first and last name. Null when the credential names nobody.
+     */
+    static String holderName(@Nullable Map<String, Object> claims) {
+        if (claims == null) {
+            return null;
+        }
+        Object legalName = claims.get("personLegalName");
+        if (legalName instanceof String name && !name.isBlank()) {
+            return name.trim();
+        }
+        String first = claims.get("firstName") instanceof String f ? f.trim() : "";
+        String last = claims.get("lastName") instanceof String l ? l.trim() : "";
+        String full = (first + " " + last).trim();
+
+        return full.isEmpty() ? null : full;
+    }
+
     private void persistCredentialIfIdentityStillCurrent(String userId, int expectedBindingVersion,
-            String credentialSaid, String credentialSchemaSaid) {
+            String credentialSaid, String credentialSchemaSaid, @Nullable String holderName,
+            @Nullable String credentialType) {
         identityLinkRepository.findByUserIdForUpdate(userId).ifPresent(freshLink -> {
             if (freshLink.getBindingVersion() != expectedBindingVersion) {
                 log.warn("Skipping credential link write for user {}: identity was relinked (expected binding "
@@ -694,6 +716,8 @@ public class KeriCredentialService {
             }
             freshLink.setCredentialSaid(credentialSaid);
             freshLink.setCredentialSchemaSaid(credentialSchemaSaid);
+            freshLink.setHolderName(holderName);
+            freshLink.setCredentialType(credentialType);
             identityLinkRepository.save(freshLink);
         });
     }

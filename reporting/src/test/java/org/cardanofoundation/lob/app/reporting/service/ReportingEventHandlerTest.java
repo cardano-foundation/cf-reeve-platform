@@ -3,8 +3,11 @@ package org.cardanofoundation.lob.app.reporting.service;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
+import static org.mockito.Mockito.verifyNoInteractions;
 
+import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 import org.mockito.ArgumentCaptor;
@@ -15,13 +18,16 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 
+import org.cardanofoundation.lob.app.blockchain_common.domain.AttestationTransaction;
 import org.cardanofoundation.lob.app.blockchain_common.domain.BlockchainReceipt;
 import org.cardanofoundation.lob.app.blockchain_common.domain.LedgerDispatchStatus;
 import org.cardanofoundation.lob.app.blockchain_common.domain.LedgerStatusUpdate;
 import org.cardanofoundation.lob.app.blockchain_common.domain.LedgerUpdateType;
 import org.cardanofoundation.lob.app.blockchain_common.domain.LedgerUpdatedEvent;
 import org.cardanofoundation.lob.app.reporting.job.ReprocessJob;
+import org.cardanofoundation.lob.app.reporting.model.entity.ReportAttestationTransactionEntity;
 import org.cardanofoundation.lob.app.reporting.model.entity.ReportEntity;
+import org.cardanofoundation.lob.app.reporting.repository.ReportAttestationTransactionRepository;
 import org.cardanofoundation.lob.app.reporting.repository.ReportingRepository;
 
 @ExtendWith(MockitoExtension.class)
@@ -32,6 +38,9 @@ class ReportingEventHandlerTest {
 
     @Mock
     private ReprocessJob reprocessJob;
+
+    @Mock
+    private ReportAttestationTransactionRepository attestationTransactionRepository;
 
     @InjectMocks
     private ReportingEventHandler reportingEventHandler;
@@ -240,4 +249,39 @@ class ReportingEventHandlerTest {
         assertEquals(LedgerDispatchStatus.RETRYING, savedReport.getLedgerDispatchStatus());
         assertEquals(errorReason, savedReport.getLedgerDispatchStatusErrorReason());
     }
+
+    @Test
+    void attestedReportUpdate_storesEachTransactionWithItsBlock() {
+        ReportEntity reportEntity = ReportEntity.builder().id("r1").organisationId("org1").build();
+        LedgerStatusUpdate statusUpdate = new LedgerStatusUpdate("r1", LedgerDispatchStatus.FINALIZED, null,
+                Set.of(new BlockchainReceipt("CARDANO", "main-tx")));
+        LocalDateTime blockTime = LocalDateTime.of(2026, 12, 9, 21, 57, 13);
+        statusUpdate.setTransactions(Set.of(
+                new AttestationTransaction("Ea", "main-tx", 44388L, blockTime, LedgerDispatchStatus.FINALIZED)));
+        when(reportingRepository.findAllById(Set.of("r1"))).thenReturn(List.of(reportEntity));
+        when(attestationTransactionRepository.findById(any())).thenReturn(Optional.empty());
+
+        reportingEventHandler.handleLedgerUpdated(reportEvent("org1", statusUpdate));
+
+        ArgumentCaptor<ReportAttestationTransactionEntity> saved = ArgumentCaptor.forClass(ReportAttestationTransactionEntity.class);
+        verify(attestationTransactionRepository).save(saved.capture());
+        assertEquals("r1", saved.getValue().getReportId());
+        assertEquals("Ea", saved.getValue().getSignerAid());
+        assertEquals("main-tx", saved.getValue().getTxHash());
+        assertEquals(44388L, saved.getValue().getBlockHeight());
+        assertEquals(blockTime, saved.getValue().getBlockTime());
+        assertEquals(LedgerDispatchStatus.FINALIZED, saved.getValue().getStatus());
+    }
+
+    @Test
+    void plainReportUpdate_storesNoTransactions() {
+        ReportEntity reportEntity = ReportEntity.builder().id("r1").organisationId("org1").build();
+        when(reportingRepository.findAllById(Set.of("r1"))).thenReturn(List.of(reportEntity));
+
+        reportingEventHandler.handleLedgerUpdated(reportEvent("org1",
+                new LedgerStatusUpdate("r1", LedgerDispatchStatus.DISPATCHED, null, Set.of())));
+
+        verifyNoInteractions(attestationTransactionRepository);
+    }
+
 }

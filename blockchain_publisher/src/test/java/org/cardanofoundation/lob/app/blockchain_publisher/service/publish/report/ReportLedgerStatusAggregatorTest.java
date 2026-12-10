@@ -122,4 +122,42 @@ class ReportLedgerStatusAggregatorTest {
         verify(events, never()).publishEvent(org.mockito.ArgumentMatchers.any(Object.class));
     }
 
+
+    @Test
+    void anAttestedReport_listsEachTransactionWithItsSignerAndBlock() {
+        java.time.LocalDateTime blockTime = java.time.LocalDateTime.of(2026, 12, 9, 21, 57, 13);
+        ReportEntity report = ReportEntity.builder().id(REPORT).organisationId(ORG).l1SubmissionData(finalised("report-tx"))
+                .attestation(new org.cardanofoundation.lob.app.blockchain_common.domain.events.AttestedPublishBatch("set-1", 0, 1,
+                        "Eroot", java.util.List.of(), "1447", "a0", "Ecreator", "Esaid", "3", java.util.List.of()))
+                .blockHeight(44388L).blockTime(blockTime).build();
+        ReportCoSignatureEntity coSigner = coSigner("c1", L1SubmissionData.builder().transactionHash("c1-tx")
+                .publishStatus(BlockchainPublishStatus.SUBMITTED).build());
+        when(reports.findReport(ORG, REPORT)).thenReturn(Optional.of(report));
+        when(coSignatures.findByReport(ORG, REPORT)).thenReturn(Set.of(coSigner));
+
+        Set<org.cardanofoundation.lob.app.blockchain_common.domain.AttestationTransaction> transactions =
+                aggregator.statusOf(ORG, REPORT).orElseThrow().getTransactions();
+
+        assertThat(transactions).hasSize(2);
+        assertThat(transactions).anySatisfy(tx -> {
+            assertThat(tx.getSignerAid()).isEqualTo("Ecreator");
+            assertThat(tx.getTxHash()).isEqualTo("report-tx");
+            assertThat(tx.getBlockHeight()).isEqualTo(44388L);
+            assertThat(tx.getBlockTime()).isEqualTo(blockTime);
+            assertThat(tx.getStatus()).isEqualTo(LedgerDispatchStatus.FINALIZED);
+        });
+        assertThat(transactions).anySatisfy(tx -> {
+            assertThat(tx.getSignerAid()).isEqualTo("Ec1");
+            assertThat(tx.getTxHash()).isEqualTo("c1-tx");
+            assertThat(tx.getBlockHeight()).isNull();
+        });
+    }
+
+    @Test
+    void aPlainReport_hasNoTransactionList() {
+        report(finalised("report-tx"));
+
+        assertThat(aggregator.statusOf(ORG, REPORT).orElseThrow().getTransactions()).isEmpty();
+    }
+
 }

@@ -2,8 +2,10 @@ package org.cardanofoundation.lob.app.blockchain_publisher.service.publish.repor
 
 import static org.cardanofoundation.lob.app.blockchain_publisher.service.event_publish.LedgerUpdatedEventPublisher.BLOCKCHAIN_TYPE;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -15,11 +17,13 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 
+import org.cardanofoundation.lob.app.blockchain_common.domain.AttestationTransaction;
 import org.cardanofoundation.lob.app.blockchain_common.domain.BlockchainReceipt;
 import org.cardanofoundation.lob.app.blockchain_common.domain.LedgerDispatchStatus;
 import org.cardanofoundation.lob.app.blockchain_common.domain.LedgerStatusUpdate;
 import org.cardanofoundation.lob.app.blockchain_common.domain.LedgerUpdateType;
 import org.cardanofoundation.lob.app.blockchain_common.domain.LedgerUpdatedEvent;
+import org.cardanofoundation.lob.app.blockchain_publisher.domain.entity.reports.ReportCoSignatureEntity;
 import org.cardanofoundation.lob.app.blockchain_publisher.domain.entity.reports.ReportEntity;
 import org.cardanofoundation.lob.app.blockchain_publisher.domain.entity.txs.L1SubmissionData;
 import org.cardanofoundation.lob.app.blockchain_publisher.domain.publish.PublishableEntity;
@@ -75,20 +79,42 @@ public class ReportLedgerStatusAggregator {
             return Optional.empty();
         }
 
+        Set<ReportCoSignatureEntity> coSignatures = coSignatureRepository.findByReport(organisationId, reportId);
         List<PublishableEntity> transactions = new ArrayList<>();
         transactions.add(report.get());
-        transactions.addAll(coSignatureRepository.findByReport(organisationId, reportId));
+        transactions.addAll(coSignatures);
 
         PublishableEntity worst = transactions.stream()
                 .min(Comparator.comparingInt(this::rank))
                 .orElseThrow();
         String reportTxHash = report.get().getL1SubmissionData().flatMap(L1SubmissionData::getTransactionHash).orElse(null);
 
-        return Optional.of(new LedgerStatusUpdate(
+        LedgerStatusUpdate update = new LedgerStatusUpdate(
                 reportId,
                 status(worst),
                 worst.getL1SubmissionData().flatMap(L1SubmissionData::getPublishStatusErrorReason).orElse(null),
-                Set.of(new BlockchainReceipt(BLOCKCHAIN_TYPE, reportTxHash))));
+                Set.of(new BlockchainReceipt(BLOCKCHAIN_TYPE, reportTxHash)));
+        update.setTransactions(transactions(report.get(), coSignatures));
+
+        return Optional.of(update);
+    }
+
+    /** LOB-2534: each transaction of an attested report with its signer and block. Empty for a plain report. */
+    private Set<AttestationTransaction> transactions(ReportEntity report, Set<ReportCoSignatureEntity> coSignatures) {
+        Set<AttestationTransaction> transactions = new HashSet<>();
+        report.getAttestation().ifPresent(batch -> transactions.add(
+                transaction(batch.aid(), report, report.getBlockHeight(), report.getBlockTime())));
+        coSignatures.forEach(coSignature -> transactions.add(
+                transaction(coSignature.getAid(), coSignature, coSignature.getBlockHeight(), coSignature.getBlockTime())));
+
+        return transactions;
+    }
+
+    private AttestationTransaction transaction(String signerAid, PublishableEntity entity, Long blockHeight,
+                                               LocalDateTime blockTime) {
+        return new AttestationTransaction(signerAid,
+                entity.getL1SubmissionData().flatMap(L1SubmissionData::getTransactionHash).orElse(null),
+                blockHeight, blockTime, status(entity));
     }
 
     private int rank(PublishableEntity entity) {

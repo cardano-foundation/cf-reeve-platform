@@ -1,6 +1,9 @@
 package org.cardanofoundation.lob.app.keri_attestation.publishing_set;
 
+import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 
 import javax.annotation.Nullable;
 
@@ -47,6 +50,17 @@ public interface PublishingSetApi {
 
     /** Sets of this module waiting for signatures that this user may still add. */
     List<PreparedPublishingSet> pendingSignatures(String organisationId, String module, String userId);
+
+    /**
+     * LOB-2534: for each record, its most recent publishing set that wasn't released (cancelled, rejected or
+     * expired), with the signatures collected. Records never attested are absent from the map. Built with a fixed
+     * number of queries, whatever the number of records, so list views can use it.
+     */
+    Map<String, RecordSigning> latestSigning(String organisationId, String module, Collection<String> recordIds);
+
+    record RecordSigning(String recordId, String setId, PublishingSetState state, LocalDateTime expiresAt,
+                         int requiredSignatures, List<PreparedPublishingSet.Signature> signatures) {
+    }
 
     /** Whether the record is in an open (unsigned or partly signed), unexpired set. */
     boolean isLocked(String module, String recordId);

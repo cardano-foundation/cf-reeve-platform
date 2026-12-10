@@ -81,6 +81,8 @@ class ReportingServiceTest {
     private org.cardanofoundation.lob.app.reporting.service.attestation.ReportPublishingLockGuard reportPublishingLockGuard;
     @Mock
     private org.cardanofoundation.lob.app.reporting.service.attestation.ReportAttestationPolicyGuard reportAttestationPolicyGuard;
+    @Mock
+    private org.cardanofoundation.lob.app.reporting.service.attestation.ReportAttestationViewService reportAttestationViewService;
 
     @InjectMocks
     private ReportingService reportingService;
