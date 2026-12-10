@@ -188,7 +188,7 @@ public class ProjectController {
                             schema = @Schema(implementation = ProjectView.class))})
             })
     @PostMapping(value = "/projects", produces = APPLICATION_JSON_VALUE, consumes = APPLICATION_JSON_VALUE)
-    @PreAuthorize("hasRole(@securityConfig.getManagerRole()) or hasRole(@securityConfig.getAdminRole())")
+    @PreAuthorize("hasRole(@securityConfig.getManagerRole()) or hasRole(@securityConfig.getAdminRole()) or hasRole(@securityConfig.getAccountantRole())")
     public ResponseEntity<ProjectView> createProjectWithMilestones(@Valid @RequestBody ProjectWithMilestonesCreateRequest request) {
         return Responses.respond(projectService.createWithMilestones(request), HttpStatus.CREATED);
     }
@@ -322,7 +322,7 @@ public class ProjectController {
                             schema = @Schema(implementation = ProjectView.class))})
             })
     @PutMapping(value = "/projects/{projectId}", produces = APPLICATION_JSON_VALUE, consumes = APPLICATION_JSON_VALUE)
-    @PreAuthorize("hasRole(@securityConfig.getManagerRole()) or hasRole(@securityConfig.getAdminRole())")
+    @PreAuthorize("hasRole(@securityConfig.getManagerRole()) or hasRole(@securityConfig.getAdminRole()) or hasRole(@securityConfig.getAccountantRole())")
     public ResponseEntity<ProjectView> updateProject(
             // "Project Orion"'s own internal id: SHA3(organisationId :: proId) is deterministic, so
             // this is always what the walkthrough's POST /projects example (org
@@ -359,7 +359,7 @@ public class ProjectController {
                     schema = @Schema(implementation = ProblemDetail.class))})
     })
     @DeleteMapping(value = "/projects/{projectId}", produces = APPLICATION_JSON_VALUE)
-    @PreAuthorize("hasRole(@securityConfig.getManagerRole()) or hasRole(@securityConfig.getAdminRole())")
+    @PreAuthorize("hasRole(@securityConfig.getManagerRole()) or hasRole(@securityConfig.getAdminRole()) or hasRole(@securityConfig.getAccountantRole())")
     public ResponseEntity<CascadeDeletionView> deleteProject(@PathVariable String projectId) {
         return Responses.respond(projectService.deleteProject(projectId), HttpStatus.OK);
     }

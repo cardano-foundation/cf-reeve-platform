@@ -69,14 +69,14 @@ public class FundingBulkImportController {
             }
     )
     @PostMapping(value = "/bulk-import", produces = APPLICATION_JSON_VALUE, consumes = MULTIPART_FORM_DATA_VALUE)
-    @PreAuthorize("hasRole(@securityConfig.getManagerRole()) or hasRole(@securityConfig.getAdminRole())")
+    @PreAuthorize("hasRole(@securityConfig.getManagerRole()) or hasRole(@securityConfig.getAdminRole()) or hasRole(@securityConfig.getAccountantRole())")
     public ResponseEntity<FundingBulkImportResult> bulkImport(@ModelAttribute BulkImportRequest request) {
         return Responses.respond(fundingBulkImportService.importFiles(request), HttpStatus.OK);
     }
 
     @Operation(summary = "Download a blank CSV template (with one example row) for a bulk-import file type")
     @GetMapping(value = "/bulk-import/templates/{fileType}", produces = "text/csv")
-    @PreAuthorize("hasRole(@securityConfig.getManagerRole()) or hasRole(@securityConfig.getAdminRole())")
+    @PreAuthorize("hasRole(@securityConfig.getManagerRole()) or hasRole(@securityConfig.getAdminRole()) or hasRole(@securityConfig.getAccountantRole())")
     public ResponseEntity<StreamingResponseBody> downloadTemplate(@PathVariable FundingCsvFileType fileType) {
         StreamingResponseBody responseBody = outputStream -> fundingCsvTemplateService.writeTemplate(fileType, outputStream);
         return ResponseEntity.ok()
