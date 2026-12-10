@@ -67,7 +67,7 @@ public class MilestoneController {
                     schema = @Schema(implementation = MilestoneView.class))})
     })
     @PostMapping(value = "/projects/{projectId}/milestones", produces = APPLICATION_JSON_VALUE, consumes = APPLICATION_JSON_VALUE)
-    @PreAuthorize("hasRole(@securityConfig.getManagerRole()) or hasRole(@securityConfig.getAdminRole())")
+    @PreAuthorize("hasRole(@securityConfig.getManagerRole()) or hasRole(@securityConfig.getAdminRole()) or hasRole(@securityConfig.getAccountantRole())")
     public ResponseEntity<MilestoneView> createMilestone(
             @PathVariable String projectId,
             @Valid @RequestBody MilestoneCreateRequest request) {
@@ -79,7 +79,7 @@ public class MilestoneController {
                     schema = @Schema(implementation = MilestoneView.class))})
     })
     @PutMapping(value = "/projects/{projectId}/milestones/{milestoneId}", produces = APPLICATION_JSON_VALUE, consumes = APPLICATION_JSON_VALUE)
-    @PreAuthorize("hasRole(@securityConfig.getManagerRole()) or hasRole(@securityConfig.getAdminRole())")
+    @PreAuthorize("hasRole(@securityConfig.getManagerRole()) or hasRole(@securityConfig.getAdminRole()) or hasRole(@securityConfig.getAccountantRole())")
     public ResponseEntity<MilestoneView> updateMilestone(
             @PathVariable String projectId,
             @PathVariable String milestoneId,
@@ -96,7 +96,7 @@ public class MilestoneController {
                     schema = @Schema(implementation = ProblemDetail.class))})
     })
     @DeleteMapping(value = "/projects/{projectId}/milestones/{milestoneId}", produces = APPLICATION_JSON_VALUE)
-    @PreAuthorize("hasRole(@securityConfig.getManagerRole()) or hasRole(@securityConfig.getAdminRole())")
+    @PreAuthorize("hasRole(@securityConfig.getManagerRole()) or hasRole(@securityConfig.getAdminRole()) or hasRole(@securityConfig.getAccountantRole())")
     public ResponseEntity<CascadeDeletionView> deleteMilestone(
             @PathVariable String projectId,
             @PathVariable String milestoneId) {
