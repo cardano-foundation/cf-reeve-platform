@@ -20,7 +20,7 @@ import org.cardanofoundation.lob.app.support.crypto.SecretDecryptor;
  * <p>
  * The bean is created unconditionally when the module is enabled; fail-fast on a missing or
  * invalid key lives in the {@link RsaOaepHybridDecryptor} constructor, so the startup error names
- * {@code LOB_CONFIG_ENCRYPTION_PRIVATE_KEY}.
+ * {@code LOB_SECURITY_CONFIG_ENCRYPTION_PRIVATE_KEY}.
  * <p>
  * The {@link SecretCipherConfig} import keeps the key-pair canary registered for merged
  * deployments (both modules enabled): see the note on {@code OrganisationCryptoConfig}.

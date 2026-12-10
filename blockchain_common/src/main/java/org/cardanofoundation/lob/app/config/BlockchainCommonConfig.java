@@ -23,7 +23,7 @@ import org.cardanofoundation.lob.app.blockchain_common.service_assistance.Metada
 @Configuration
 public class BlockchainCommonConfig {
 
-    @Value("${lob.l1.transaction.metadata.validation.enable:true}")
+    @Value("${lob.l1.transaction.metadata.validation.enabled:true}")
     private boolean enableChecker;
 
     /**
