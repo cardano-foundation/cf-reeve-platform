@@ -51,7 +51,7 @@ not reported as `0`). Refresh failures keep the last known values instead of wip
 | Property (`application.properties` / `application.yaml`) | Environment variable                     | Default   | Meaning                                                                                     |
 |----------------------------------------------------------|------------------------------------------|-----------|---------------------------------------------------------------------------------------------|
 | `lob.utxo.filter.addresses`                              | `LOB_UTXO_FILTER_ADDRESSES`              | *(empty)* | Addresses to monitor — **comma-separated only** (Spring splits on `,`). |
-| `lob.metrics.address-balance.refresh-interval`           | `LOB_ADDRESS_BALANCE_REFRESH_INTERVAL`   | `PT30S`   | How often balances are re-queried (ISO-8601 duration, e.g. `PT10S`, `PT5M`).                |
+| `lob.metrics.address-balance.refresh-interval`           | `LOB_METRICS_ADDRESS_BALANCE_REFRESH_INTERVAL` | `PT30S`   | How often balances are re-queried (ISO-8601 duration, e.g. `PT10S`, `PT5M`).                |
 
 > **Empty allow-list = nothing is monitored.** The filter drops every unspent UTXO, `address_utxo`
 > stays empty and **no `cardano_address_balance` series are published**. Monitoring is opt-in: you
@@ -103,7 +103,7 @@ Set the network profile and the allow-list in the environment (or in the matchin
 ```bash
 export SPRING_PROFILES_ACTIVE=mainnet
 export LOB_UTXO_FILTER_ADDRESSES="addr1qx...,addr1qy..."   # only what you need to watch
-export LOB_ADDRESS_BALANCE_REFRESH_INTERVAL=PT1M            # trade latency for query load
+export LOB_METRICS_ADDRESS_BALANCE_REFRESH_INTERVAL=PT1M            # trade latency for query load
 ./gradlew clean build
 java -jar build/libs/*-all.jar
 ```

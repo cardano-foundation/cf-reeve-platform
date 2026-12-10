@@ -186,9 +186,9 @@ class KeriCredentialServiceSchemaGuardTest {
                         "https://schema.example.org/oobi"),
                 null,
                 Duration.parse("PT1H"), Duration.parse("PT24H"), Duration.parse("PT0.05S"), Duration.parse("PT0.01S"),
-                3, new KeriAttestationProperties.Limits(3, Duration.parse("PT10S")),
-                Duration.parse("PT0.01S"), Duration.parse("PT0.05S"), Duration.parse("PT0.01S"),
-                Duration.parse("PT0.01S"), Duration.parse("PT2M"), null);
+                new KeriAttestationProperties.Limits(3, Duration.parse("PT10S")),
+                Duration.parse("PT0.05S"), Duration.parse("PT0.01S"),
+                Duration.parse("PT0.01S"), Duration.parse("PT2M"));
     }
 
     private static KeriAttestationCeremonyEntity ceremony() {
