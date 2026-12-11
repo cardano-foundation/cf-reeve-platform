@@ -1,11 +1,13 @@
 package org.cardanofoundation.lob.app.keri_attestation.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -142,7 +144,7 @@ class CredentialChainValidatorTest {
                 LEAF_CREDENTIAL_SAID, null);
 
         assertTrue(result.isLeft());
-        assertEquals(KeriAttestationProblems.CREDENTIAL_REJECTED, result.getLeft().getTitle());
+        assertEquals(KeriAttestationProblems.CREDENTIAL_SCHEMA_NOT_ACCEPTED, result.getLeft().getTitle());
         assertTrue(result.getLeft().getDetail().contains("does not accept"));
     }
 
@@ -159,6 +161,7 @@ class CredentialChainValidatorTest {
                 LEAF_CREDENTIAL_SAID, "ESOME_OTHER_SCHEMA00000000000000000");
 
         assertTrue(result.isLeft());
+        assertEquals(KeriAttestationProblems.CREDENTIAL_SCHEMA_NOT_ACCEPTED, result.getLeft().getTitle());
         assertTrue(result.getLeft().getDetail().contains("not the claimed"));
     }
 
@@ -173,7 +176,7 @@ class CredentialChainValidatorTest {
                 LEAF_CREDENTIAL_SAID, LEAF_SCHEMA_SAID);
 
         assertTrue(result.isLeft());
-        assertEquals(KeriAttestationProblems.CREDENTIAL_REJECTED, result.getLeft().getTitle());
+        assertEquals(KeriAttestationProblems.CREDENTIAL_ISSUER_NOT_TRUSTED, result.getLeft().getTitle());
         assertTrue(result.getLeft().getDetail().contains("not a trusted root"));
     }
 
@@ -199,6 +202,7 @@ class CredentialChainValidatorTest {
                 .validate(cesr, SYN_HOLDER, SYN_LEAF, SYN_SCHEMA);
 
         assertTrue(result.isLeft());
+        assertEquals(KeriAttestationProblems.CREDENTIAL_ISSUER_NOT_TRUSTED, result.getLeft().getTitle());
         assertTrue(result.getLeft().getDetail().contains("not a trusted issuer"));
     }
 
@@ -296,7 +300,43 @@ class CredentialChainValidatorTest {
                 .validate(cesr, SYN_HOLDER, SYN_LEAF, SYN_SCHEMA);
 
         assertTrue(result.isLeft());
+        assertEquals(KeriAttestationProblems.CREDENTIAL_REVOKED, result.getLeft().getTitle());
         assertTrue(result.getLeft().getDetail().contains("revoked by its issuer"));
+        // This reader can't date the event: no date rather than a made-up one.
+        assertNull(KeriAttestationProblems.credentialInvalidSince(result.getLeft()));
+    }
+
+    /** LOB-2531: the registry dates the revocation, so the UI can say "Credential revoked on [date]". */
+    @Test
+    void aRevocationDatedByTheRegistryCarriesItsDate() {
+        String cesr = standaloneChain();
+        CredentialTelStateReader datedRevocation = new CredentialTelStateReader() {
+            @Override
+            public TelStatus statusOf(String registryId, String credentialSaid) {
+                return TelStatus.REVOKED;
+            }
+
+            @Override
+            public TelState stateOf(String registryId, String credentialSaid) {
+                return new TelState(TelStatus.REVOKED, LocalDateTime.of(2026, 11, 30, 14, 5));
+            }
+        };
+
+        Either<ProblemDetail, ValidatedCredential> result = standaloneValidatorWithTel(datedRevocation)
+                .validate(cesr, SYN_HOLDER, SYN_LEAF, SYN_SCHEMA);
+
+        assertEquals(KeriAttestationProblems.CREDENTIAL_REVOKED, result.getLeft().getTitle());
+        assertEquals(LocalDateTime.of(2026, 11, 30, 14, 5),
+                KeriAttestationProblems.credentialInvalidSince(result.getLeft()));
+        assertTrue(result.getLeft().getDetail().contains("on 2026-11-30 (UTC)"));
+    }
+
+    @Test
+    void keriEventDatesAreReadAsUtc() {
+        assertEquals(LocalDateTime.of(2026, 11, 30, 12, 5, 0, 123456000),
+                CredentialTelStateReader.parseKeriDateTime("2026-11-30T14:05:00.123456+02:00"));
+        assertNull(CredentialTelStateReader.parseKeriDateTime("not a date"));
+        assertNull(CredentialTelStateReader.parseKeriDateTime(null));
     }
 
     /** An unanswerable question about revocation is not a "no". */
@@ -309,6 +349,7 @@ class CredentialChainValidatorTest {
                 .validate(cesr, SYN_HOLDER, SYN_LEAF, SYN_SCHEMA);
 
         assertTrue(result.isLeft());
+        assertEquals(KeriAttestationProblems.CREDENTIAL_STATUS_UNKNOWN, result.getLeft().getTitle());
         assertTrue(result.getLeft().getDetail().contains("not the same as valid"));
     }
 
@@ -426,8 +467,10 @@ class CredentialChainValidatorTest {
                 LEAF_CREDENTIAL_SAID, LEAF_SCHEMA_SAID);
 
         assertTrue(result.isLeft());
-        assertEquals(KeriAttestationProblems.CREDENTIAL_REJECTED, result.getLeft().getTitle());
+        assertEquals(KeriAttestationProblems.CREDENTIAL_REVOKED, result.getLeft().getTitle());
         assertTrue(result.getLeft().getDetail().contains("revoked"));
+        // The presented rev event's own dt dates it when the registry isn't asked first.
+        assertEquals(LocalDateTime.of(2026, 7, 21, 0, 0), KeriAttestationProblems.credentialInvalidSince(result.getLeft()));
     }
 
     @Test

@@ -82,7 +82,8 @@ public class ReportAttestedPublishService {
 
     /** Multi-signature: a co-signer refuses; the session ends and the report is unlocked, unchanged. */
     public Either<ProblemDetail, PreparedPublishingSet> reject(String organisationId, String publishingSetId) {
-        return api().flatMap(api -> api.reject(organisationId, publishingSetId, securityHelper.getCurrentUserId()));
+        return api().flatMap(api -> api.reject(organisationId, publishingSetId,
+                securityHelper.getCurrentUserId(), securityHelper.getCurrentUser()));
     }
 
     /** Multi-signature: the report sets waiting for the current user's signature. */

@@ -44,9 +44,11 @@ public interface PublishingSetApi {
 
     /**
      * A co-signer refuses to sign (decision D7): the whole session ends, the records are unlocked, and the
-     * signatures collected so far no longer count.
+     * signatures collected so far no longer count. {@code userName} is kept so the other signers see who
+     * rejected it (LOB-2531).
      */
-    Either<ProblemDetail, PreparedPublishingSet> reject(String organisationId, String setId, String userId);
+    Either<ProblemDetail, PreparedPublishingSet> reject(String organisationId, String setId, String userId,
+            @Nullable String userName);
 
     /** Sets of this module waiting for signatures that this user may still add. */
     List<PreparedPublishingSet> pendingSignatures(String organisationId, String module, String userId);

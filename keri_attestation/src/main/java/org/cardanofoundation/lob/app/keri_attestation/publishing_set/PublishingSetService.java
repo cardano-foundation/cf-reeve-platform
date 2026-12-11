@@ -282,7 +282,8 @@ public class PublishingSetService implements PublishingSetApi {
     }
 
     @Override
-    public Either<ProblemDetail, PreparedPublishingSet> reject(String organisationId, String setId, String userId) {
+    public Either<ProblemDetail, PreparedPublishingSet> reject(String organisationId, String setId, String userId,
+            @Nullable String userName) {
         Optional<PublishingSetEntity> found = setRepository.findByIdForUpdate(setId)
                 .filter(s -> s.getOrganisationId().equals(organisationId));
         if (found.isEmpty()) {
@@ -306,6 +307,7 @@ public class PublishingSetService implements PublishingSetApi {
             return Either.left(denied.get());
         }
         set.setRejectedBy(userId);
+        set.setRejectedByName(userName);
         set.setRejectedAt(LocalDateTime.now(clock));
         doRelease(set);
         log.info("Publishing set {} rejected by co-signer {}; records released, {} signature(s) dropped",
@@ -804,7 +806,7 @@ public class PublishingSetService implements PublishingSetApi {
 
         return new PreparedPublishingSet(set.getId(), set.getModule(), setRecordIds(set), set.getRecordCount(), set.getBatchCount(),
                 set.getRoot(), set.getState(), set.getExpiresAt(), set.getCreatedBy(), set.getRequiredSignatures(),
-                signatures, set.getRejectedBy());
+                signatures, set.getRejectedBy(), set.getRejectedByName());
     }
 
     private static ProblemDetail pendingProblem(PublishingSetEntity set, int collected) {

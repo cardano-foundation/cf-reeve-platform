@@ -1,5 +1,12 @@
 package org.cardanofoundation.lob.app.keri_attestation.service;
 
+import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeParseException;
+
+import javax.annotation.Nullable;
+
 /**
  * Reads a credential's CURRENT issuance state from the issuer's own transaction event log, rather
  * than from whatever a presenter chose to hand over.
@@ -35,4 +42,32 @@ public interface CredentialTelStateReader {
      *         {@link TelStatus#UNKNOWN} rather than throwing.
      */
     TelStatus statusOf(String registryId, String credentialSaid);
+
+    /**
+     * The state plus when the registry recorded it (LOB-2531: "revoked on [date]"). Readers that can't
+     * date the event return {@code null} for {@link TelState#since()}.
+     */
+    default TelState stateOf(String registryId, String credentialSaid) {
+        return new TelState(statusOf(registryId, credentialSaid), null);
+    }
+
+    /**
+     * A KERI event's {@code dt} (ISO-8601 with offset, e.g. {@code 2026-12-01T10:15:30.123456+00:00}) as UTC, or
+     * {@code null} when it's missing or unreadable: a date is only shown to the user, never decided on.
+     */
+    @Nullable
+    static LocalDateTime parseKeriDateTime(@Nullable Object dt) {
+        if (!(dt instanceof String text) || text.isBlank()) {
+            return null;
+        }
+        try {
+            return OffsetDateTime.parse(text).withOffsetSameInstant(ZoneOffset.UTC).toLocalDateTime();
+        } catch (DateTimeParseException e) {
+            return null;
+        }
+    }
+
+    /** @param since UTC time of the registry event behind {@code status}, when known. */
+    record TelState(TelStatus status, @Nullable LocalDateTime since) {
+    }
 }

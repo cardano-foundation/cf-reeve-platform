@@ -240,14 +240,14 @@ class KeriCredentialServiceSchemaGuardTest {
                 .presentCredential(CEREMONY_ID, ORGANISATION_ID, USER_ID, false);
 
         assertTrue(result.isLeft());
-        assertEquals(KeriAttestationProblems.CREDENTIAL_REJECTED, result.getLeft().getTitle());
+        assertEquals(KeriAttestationProblems.CREDENTIAL_SCHEMA_NOT_ACCEPTED, result.getLeft().getTitle());
         assertTrue(result.getLeft().getDetail().contains(FOREIGN_SCHEMA_SAID), result.getLeft().getDetail());
         verify(ipex, never()).admit(any());
         verify(ipex, never()).submitAdmit(any(), any(), any(), any(), any());
         // The failure is committed first; only then is the rejected grant cleared off the queue.
         InOrder inOrder = inOrder(ceremonyService, mockCorrelator);
         inOrder.verify(ceremonyService).failStep(eq(CEREMONY_ID), eq(GENERATION),
-                eq(CeremonyState.CREDENTIAL_REQUESTED), eq(KeriAttestationProblems.CREDENTIAL_REJECTED), any());
+                eq(CeremonyState.CREDENTIAL_REQUESTED), eq(KeriAttestationProblems.CREDENTIAL_SCHEMA_NOT_ACCEPTED), any());
         inOrder.verify(mockCorrelator).markAndDelete(GRANT_NOTIF_ID);
     }
 
@@ -264,12 +264,12 @@ class KeriCredentialServiceSchemaGuardTest {
                 .presentCredential(CEREMONY_ID, ORGANISATION_ID, USER_ID, false);
 
         assertTrue(result.isLeft());
-        assertEquals(KeriAttestationProblems.CREDENTIAL_REJECTED, result.getLeft().getTitle());
+        assertEquals(KeriAttestationProblems.CREDENTIAL_SCHEMA_NOT_ACCEPTED, result.getLeft().getTitle());
         verify(ipex).submitAgree(any(), any(), any(), any());
         verify(ipex, never()).admit(any());
         InOrder inOrder = inOrder(ceremonyService, mockCorrelator);
         inOrder.verify(ceremonyService).failStep(eq(CEREMONY_ID), eq(GENERATION),
-                eq(CeremonyState.CREDENTIAL_REQUESTED), eq(KeriAttestationProblems.CREDENTIAL_REJECTED), any());
+                eq(CeremonyState.CREDENTIAL_REQUESTED), eq(KeriAttestationProblems.CREDENTIAL_SCHEMA_NOT_ACCEPTED), any());
         inOrder.verify(mockCorrelator).markAndDelete(GRANT_NOTIF_ID);
     }
 
@@ -285,7 +285,7 @@ class KeriCredentialServiceSchemaGuardTest {
                 .presentCredential(CEREMONY_ID, ORGANISATION_ID, USER_ID, false);
 
         assertTrue(result.isLeft());
-        assertEquals(KeriAttestationProblems.CREDENTIAL_REJECTED, result.getLeft().getTitle());
+        assertEquals(KeriAttestationProblems.CREDENTIAL_SCHEMA_NOT_ACCEPTED, result.getLeft().getTitle());
         verify(ipex, never()).admit(any());
         verify(mockCorrelator).markAndDelete(GRANT_NOTIF_ID);
     }
@@ -305,7 +305,7 @@ class KeriCredentialServiceSchemaGuardTest {
 
         verify(ipex).admit(any());
         verify(ceremonyService, never()).failStep(any(), anyInt(), any(),
-                eq(KeriAttestationProblems.CREDENTIAL_REJECTED), any());
+                eq(KeriAttestationProblems.CREDENTIAL_SCHEMA_NOT_ACCEPTED), any());
     }
 
     @Test
@@ -330,7 +330,7 @@ class KeriCredentialServiceSchemaGuardTest {
         Either<ProblemDetail, CeremonyView> first = service.presentCredential(CEREMONY_ID, ORGANISATION_ID, USER_ID, false);
         Either<ProblemDetail, CeremonyView> second = service.presentCredential(CEREMONY_ID, ORGANISATION_ID, USER_ID, false);
 
-        assertEquals(KeriAttestationProblems.CREDENTIAL_REJECTED, first.getLeft().getTitle());
+        assertEquals(KeriAttestationProblems.CREDENTIAL_SCHEMA_NOT_ACCEPTED, first.getLeft().getTitle());
         assertTrue(queue.isEmpty(), "the rejected grant must be gone from the agent's queue");
         // The next presentation waits for a genuinely new reply instead of re-claiming the rejected one.
         assertEquals(KeriAttestationProblems.KERI_WALLET_TIMEOUT, second.getLeft().getTitle());

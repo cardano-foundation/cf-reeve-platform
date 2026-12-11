@@ -41,29 +41,35 @@ public class KeriaCredentialTelStateReader implements CredentialTelStateReader {
 
     @Override
     public TelStatus statusOf(String registryId, String credentialSaid) {
+        return stateOf(registryId, credentialSaid).status();
+    }
+
+    /** The registry's state for the credential, dated with the event's {@code dt} (LOB-2531). */
+    @Override
+    public TelState stateOf(String registryId, String credentialSaid) {
         if (registryId == null || registryId.isBlank() || credentialSaid == null || credentialSaid.isBlank()) {
-            return TelStatus.UNKNOWN;
+            return new TelState(TelStatus.UNKNOWN, null);
         }
         try {
             Optional<CredentialState> state = client.client().credentials().state(registryId, credentialSaid);
             if (state.isEmpty()) {
                 log.warn("Registry {} has no TEL state for credential {} — treating as unverifiable.",
                         registryId, credentialSaid);
-                return TelStatus.UNKNOWN;
+                return new TelState(TelStatus.UNKNOWN, null);
             }
             // Typed enum now, not a raw map: the client parses the TEL state for us.
             CredentialState.EtEnum eventType = state.get().getEt();
-            return classify(eventType == null ? null : eventType.getValue(), registryId, credentialSaid);
+            TelStatus status = classify(eventType == null ? null : eventType.getValue(), registryId, credentialSaid);
+            return new TelState(status, CredentialTelStateReader.parseKeriDateTime(state.get().getDt()));
         } catch (SignifyInterruptedException e) {
             Thread.currentThread().interrupt();
-            return TelStatus.UNKNOWN;
+            return new TelState(TelStatus.UNKNOWN, null);
         } catch (Exception e) {
             log.warn("Could not read TEL state for credential {} in registry {}: {}", credentialSaid, registryId,
                     e.getMessage());
-            return TelStatus.UNKNOWN;
+            return new TelState(TelStatus.UNKNOWN, null);
         }
     }
-
 
     /**
      * {@code iss}/{@code bis} are issuance, {@code rev}/{@code brv} revocation — the {@code b} pair

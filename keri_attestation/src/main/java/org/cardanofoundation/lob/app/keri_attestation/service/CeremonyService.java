@@ -330,6 +330,13 @@ public class CeremonyService implements AttestationConsumptionApi {
      */
     public void failStep(String ceremonyId, int expectedGeneration, CeremonyState expectedWaitingState,
             String errorTitle, String errorDetail) {
+        failStep(ceremonyId, expectedGeneration, expectedWaitingState, errorTitle, errorDetail, null);
+    }
+
+    /** {@link #failStep(String, int, CeremonyState, String, String)} for a credential failure that knows when
+     *  the credential stopped being valid (LOB-2531). */
+    public void failStep(String ceremonyId, int expectedGeneration, CeremonyState expectedWaitingState,
+            String errorTitle, String errorDetail, @Nullable LocalDateTime credentialInvalidSince) {
         Optional<KeriAttestationCeremonyEntity> found = ceremonyRepository.findByIdForUpdate(ceremonyId);
         if (found.isEmpty()) {
             return;
@@ -340,6 +347,7 @@ public class CeremonyService implements AttestationConsumptionApi {
         }
         ceremony.setErrorTitle(errorTitle);
         ceremony.setErrorDetail(errorDetail);
+        ceremony.setCredentialInvalidSince(credentialInvalidSince);
         ceremony.setState(CeremonyState.FAILED);
         ceremony.setUpdatedAt(LocalDateTime.now());
         ceremonyRepository.save(ceremony);
@@ -510,7 +518,8 @@ public class CeremonyService implements AttestationConsumptionApi {
 
     private static CeremonyView toView(KeriAttestationCeremonyEntity ceremony, String authBeginTxHash) {
         return new CeremonyView(ceremony.getId(), ceremony.getState(), requiredStepsFor(ceremony.getState()),
-                ceremony.getErrorTitle(), ceremony.getErrorDetail(), ceremony.getMetadataDigest(),
+                ceremony.getErrorTitle(), ceremony.getErrorDetail(), ceremony.getCredentialInvalidSince(),
+                ceremony.getMetadataDigest(),
                 ceremony.getKelSequence(), ceremony.getKelEventSaid(), authBeginTxHash);
     }
 

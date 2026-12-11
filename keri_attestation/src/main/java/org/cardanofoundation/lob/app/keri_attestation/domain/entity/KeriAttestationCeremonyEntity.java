@@ -94,6 +94,12 @@ public class KeriAttestationCeremonyEntity implements Persistable<String> {
     @Column(name = "error_detail", length = 1024)
     private String errorDetail;
 
+    /** LOB-2531: UTC time the presented credential stopped being valid (its revocation), when a credential
+     *  failure could date it. Shown as "Credential revoked on [date]". */
+    @Nullable
+    @Column(name = "credential_invalid_since")
+    private LocalDateTime credentialInvalidSince;
+
     /** SAID of the last sent exchange (IPEX apply / remotesign req), used to correlate the matching
      *  wallet notification and to detect late-arriving replies before a retry re-sends. */
     @Nullable

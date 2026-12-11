@@ -19,7 +19,8 @@ public record PreparedPublishingSet(String setId,
                                     String createdBy,
                                     int requiredSignatures,
                                     List<Signature> signatures,
-                                    String rejectedBy) {
+                                    String rejectedBy,
+                                    String rejectedByName) {
 
     /** One collected signature: the audit trail (who, which wallet identifier, when, and as whom - LOB-2534). */
     public record Signature(String userId, String aid, String payloadSaid, String kelSequence,

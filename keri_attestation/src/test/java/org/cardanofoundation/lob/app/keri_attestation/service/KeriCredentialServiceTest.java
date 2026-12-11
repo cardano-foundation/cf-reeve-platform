@@ -259,7 +259,7 @@ class KeriCredentialServiceTest {
     }
 
     private static CeremonyView ceremonyView(CeremonyState state) {
-        return new CeremonyView(CEREMONY_ID, state, new RequiredSteps(false, false, false), null, null, null, null,
+        return new CeremonyView(CEREMONY_ID, state, new RequiredSteps(false, false, false), null, null, null, null, null,
                 null, null);
     }
 
@@ -584,15 +584,36 @@ class KeriCredentialServiceTest {
         assertTrue(result.isLeft());
         assertEquals(KeriAttestationProblems.CREDENTIAL_REJECTED, result.getLeft().getTitle());
         verify(ceremonyService).failStep(CEREMONY_ID, GENERATION, CeremonyState.CREDENTIAL_REQUESTED,
-                KeriAttestationProblems.CREDENTIAL_REJECTED, "issuee mismatch");
+                KeriAttestationProblems.CREDENTIAL_REJECTED, "issuee mismatch", null);
         verify(ceremonyService, never()).completeStep(any(), anyInt(), any(), any(), any());
         verify(identityLinkRepository, never()).save(any());
         verify(correlator).markAndDelete(OFFER_NOTIF_ID);
         // Released once the failure is committed, so the next presentation cannot re-claim it.
         InOrder released = inOrder(ceremonyService, correlator);
         released.verify(ceremonyService).failStep(CEREMONY_ID, GENERATION, CeremonyState.CREDENTIAL_REQUESTED,
-                KeriAttestationProblems.CREDENTIAL_REJECTED, "issuee mismatch");
+                KeriAttestationProblems.CREDENTIAL_REJECTED, "issuee mismatch", null);
         released.verify(correlator).markAndDelete(GRANT_NOTIF_ID);
+    }
+
+    /** LOB-2531: the validator's specific code and revocation date reach the ceremony, not a generic rejection. */
+    @Test
+    void presentCredentialRevokedCredentialKeepsTheSpecificCodeAndTheRevocationDate() throws Exception {
+        KeriAttestationCeremonyEntity ceremony = ceremony(null);
+        stubHappyPath(ceremony);
+        java.time.LocalDateTime revokedAt = java.time.LocalDateTime.of(2026, 11, 30, 14, 5);
+        ProblemDetail revoked = KeriAttestationProblems.credentialProblem(KeriAttestationProblems.CREDENTIAL_REVOKED,
+                "Credential has been revoked by its issuer on 2026-11-30 (UTC).", revokedAt);
+        when(validator.validate("FULL-CESR-STREAM", LINKED_AID, CREDENTIAL_SAID, null))
+                .thenReturn(Either.left(revoked));
+
+        Either<ProblemDetail, CeremonyView> result = service.presentCredential(CEREMONY_ID, ORGANISATION_ID, USER_ID, false);
+
+        assertEquals(KeriAttestationProblems.CREDENTIAL_REVOKED, result.getLeft().getTitle());
+        assertEquals(revokedAt, KeriAttestationProblems.credentialInvalidSince(result.getLeft()));
+        verify(ceremonyService).failStep(CEREMONY_ID, GENERATION, CeremonyState.CREDENTIAL_REQUESTED,
+                KeriAttestationProblems.CREDENTIAL_REVOKED, "Credential has been revoked by its issuer on 2026-11-30 (UTC).",
+                revokedAt);
+        verify(correlator).markAndDelete(GRANT_NOTIF_ID);
     }
 
     @Test
@@ -818,14 +839,14 @@ class KeriCredentialServiceTest {
         assertTrue(result.isLeft());
         assertEquals(KeriAttestationProblems.CREDENTIAL_REJECTED, result.getLeft().getTitle());
         verify(ceremonyService).failStep(CEREMONY_ID, GENERATION, CeremonyState.CREDENTIAL_REQUESTED,
-                KeriAttestationProblems.CREDENTIAL_REJECTED, "issuee mismatch");
+                KeriAttestationProblems.CREDENTIAL_REJECTED, "issuee mismatch", null);
         verify(ceremonyService, never()).completeStep(any(), anyInt(), any(), any(), any());
         verify(identityLinkRepository, never()).save(any());
         // Same as the negotiated path: the rejected grant is released once the failure is committed, so the
         // next presentation cannot re-claim it ahead of the wallet's fresh reply.
         InOrder released = inOrder(ceremonyService, correlator);
         released.verify(ceremonyService).failStep(CEREMONY_ID, GENERATION, CeremonyState.CREDENTIAL_REQUESTED,
-                KeriAttestationProblems.CREDENTIAL_REJECTED, "issuee mismatch");
+                KeriAttestationProblems.CREDENTIAL_REJECTED, "issuee mismatch", null);
         released.verify(correlator).markAndDelete(GRANT_NOTIF_ID);
     }
 

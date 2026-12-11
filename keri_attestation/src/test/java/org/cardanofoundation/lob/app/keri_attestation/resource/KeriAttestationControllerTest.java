@@ -86,7 +86,7 @@ class KeriAttestationControllerTest {
     }
 
     private static CeremonyView ceremonyView(CeremonyState state) {
-        return new CeremonyView(CEREMONY_ID, state, new RequiredSteps(false, false, false), null, null, null, null,
+        return new CeremonyView(CEREMONY_ID, state, new RequiredSteps(false, false, false), null, null, null, null, null,
                 null, null);
     }
 

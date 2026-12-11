@@ -106,7 +106,7 @@ class KeriAuthBeginServiceTest {
     }
 
     private static CeremonyView ceremonyView(CeremonyState state) {
-        return new CeremonyView(CEREMONY_ID, state, new RequiredSteps(false, false, false), null, null, null, null,
+        return new CeremonyView(CEREMONY_ID, state, new RequiredSteps(false, false, false), null, null, null, null, null,
                 null, null);
     }
 
@@ -226,15 +226,16 @@ class KeriAuthBeginServiceTest {
         givenStepBegun();
         when(identityLinkRepository.findById(USER_ID)).thenReturn(Optional.of(linkedWithCredential()));
         when(cesrFetcher.fetch(CREDENTIAL_SAID)).thenReturn(Optional.of("full-cesr"));
+        java.time.LocalDateTime revokedAt = java.time.LocalDateTime.of(2026, 11, 30, 14, 5);
         when(chainValidator.validate(any(), any(), any(), any())).thenReturn(Either.left(
-                ProblemDetail.forStatusAndDetail(org.springframework.http.HttpStatus.UNPROCESSABLE_ENTITY, "revoked")));
+                KeriAttestationProblems.credentialProblem(KeriAttestationProblems.CREDENTIAL_REVOKED, "revoked", revokedAt)));
         when(ceremonyService.get(CEREMONY_ID, USER_ID)).thenReturn(Either.right(ceremonyView(CeremonyState.FAILED)));
 
         Either<ProblemDetail, CeremonyView> result = service.submitAuthBegin(CEREMONY_ID, ORGANISATION_ID, USER_ID, false, false);
 
         assertTrue(result.isRight());
         verify(ceremonyService).failStep(eq(CEREMONY_ID), eq(GENERATION), eq(CeremonyState.AUTH_BEGIN_SUBMITTED),
-                eq(KeriAttestationProblems.CREDENTIAL_REJECTED), any());
+                eq(KeriAttestationProblems.CREDENTIAL_REVOKED), eq("revoked"), eq(revokedAt));
         verifyNoInteractions(eventPublisher);
     }
 

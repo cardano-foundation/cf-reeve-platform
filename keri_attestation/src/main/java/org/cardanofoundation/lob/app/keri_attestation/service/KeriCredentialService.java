@@ -416,9 +416,11 @@ public class KeriCredentialService {
                     "Chain validation error: " + e.getMessage(), grant.notificationId()).getLeft());
         }
         if (validated.isLeft()) {
-            log.warn("credential chain validation rejected: {}", validated.getLeft().getDetail());
-            return Either.left(failAndReleaseGrant(ceremonyId, generation, KeriAttestationProblems.CREDENTIAL_REJECTED,
-                    validated.getLeft().getDetail(), grant.notificationId()).getLeft());
+            log.warn("credential chain validation rejected ({}): {}", validated.getLeft().getTitle(),
+                    validated.getLeft().getDetail());
+            // LOB-2531: keep the validator's specific code (revoked, schema, issuer...) and revocation date.
+            return Either.left(failAndReleaseGrant(ceremonyId, generation, validated.getLeft(),
+                    grant.notificationId()).getLeft());
         }
         ValidatedCredential vc = validated.get();
 
@@ -644,6 +646,14 @@ public class KeriCredentialService {
         return Either.left(KeriAttestationProblems.unprocessable(title, detail));
     }
 
+    /** Fails the step with the problem's code and detail, and the date the credential stopped being valid. */
+    private Either<ProblemDetail, CeremonyView> failCredentialRequest(String ceremonyId, int generation,
+            ProblemDetail problem) {
+        ceremonyService.failStep(ceremonyId, generation, CeremonyState.CREDENTIAL_REQUESTED, problem.getTitle(),
+                problem.getDetail(), KeriAttestationProblems.credentialInvalidSince(problem));
+        return Either.left(problem);
+    }
+
     /**
      * {@link #failCredentialRequest} for a failure AFTER a grant was claimed: once the failure is committed,
      * the grant is marked and deleted (best-effort). Left unread it would be re-claimed first by every later
@@ -651,7 +661,19 @@ public class KeriCredentialService {
      */
     private Either<ProblemDetail, CeremonyView> failAndReleaseGrant(String ceremonyId, int generation, String title,
             String detail, String grantNotificationId) {
-        Either<ProblemDetail, CeremonyView> failed = failCredentialRequest(ceremonyId, generation, title, detail);
+        return releaseGrantAfter(failCredentialRequest(ceremonyId, generation, title, detail), ceremonyId,
+                grantNotificationId);
+    }
+
+    /** {@link #failAndReleaseGrant(String, int, String, String, String)} for a validator problem (LOB-2531). */
+    private Either<ProblemDetail, CeremonyView> failAndReleaseGrant(String ceremonyId, int generation,
+            ProblemDetail problem, String grantNotificationId) {
+        return releaseGrantAfter(failCredentialRequest(ceremonyId, generation, problem), ceremonyId,
+                grantNotificationId);
+    }
+
+    private Either<ProblemDetail, CeremonyView> releaseGrantAfter(Either<ProblemDetail, CeremonyView> failed,
+            String ceremonyId, String grantNotificationId) {
         try {
             correlator.markAndDelete(grantNotificationId);
         } catch (RuntimeException e) {
@@ -771,8 +793,8 @@ public class KeriCredentialService {
         String detail = "Presented credential has schema %s, which is not an accepted schema %s."
                 .formatted(schemaSaid, accepted);
         log.warn("rejecting IPEX grant {} before admit: {}", grant.exnSaid(), detail);
-        return Optional.of(failAndReleaseGrant(ceremonyId, generation, KeriAttestationProblems.CREDENTIAL_REJECTED,
-                detail, grant.notificationId()));
+        return Optional.of(failAndReleaseGrant(ceremonyId, generation,
+                KeriAttestationProblems.CREDENTIAL_SCHEMA_NOT_ACCEPTED, detail, grant.notificationId()));
     }
 
     /** The grant's embedded ACDC schema SAID ({@code e.acdc.s}), or {@code null} if absent. */
