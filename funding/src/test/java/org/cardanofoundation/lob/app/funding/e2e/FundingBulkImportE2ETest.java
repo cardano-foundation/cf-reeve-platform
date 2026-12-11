@@ -174,7 +174,7 @@ class FundingBulkImportE2ETest {
         registry.add("spring.datasource.password", postgres::getPassword);
         // funding's own migrations, plus support's (revinfo) and organisation's, all land under this
         // same classpath location since funding depends on both modules.
-        registry.add("spring.flyway.locations", () -> "classpath:db/migration/postgresql/common");
+        registry.add("spring.flyway.locations", () -> "classpath:db/migration/postgresql/common", "classpath:db/migration/postgresql/api");
         // "validate" fails: several id columns are CHAR(64) in the migrations but mapped as plain
         // String @Id (no columnDefinition), which Hibernate's strict validator flags as a VARCHAR
         // mismatch even though it's a harmless, working mapping at the JDBC level. Flyway is the
