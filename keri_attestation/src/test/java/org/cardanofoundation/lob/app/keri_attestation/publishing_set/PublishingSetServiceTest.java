@@ -357,7 +357,7 @@ class PublishingSetServiceTest {
 
     @Test
     void walletTimeout_onAMultiSignatureSet_keepsIt_soOtherSignaturesAreNotDropped() {
-        service.updateSigningPolicy(ORG, "REPORT", 2, "admin");
+        service.updateSigningPolicy(ORG, "REPORT", 2, null, "admin");
         PreparedPublishingSet prepared = service.prepare(ORG, "REPORT", List.of("r1"), USER).get();
         anchored("cer-2", prepared, "user-2", "Ecosigner", "3");
         service.publishOnAnchor("cer-2", prepared.setId(), "user-2");
@@ -449,7 +449,7 @@ class PublishingSetServiceTest {
     private static final String COSIGNER = "user-2";
 
     private PreparedPublishingSet prepareWithTwoSignatures() {
-        service.updateSigningPolicy(ORG, "REPORT", 2, "admin");
+        service.updateSigningPolicy(ORG, "REPORT", 2, null, "admin");
         return service.prepare(ORG, "REPORT", List.of("r1"), USER).get();
     }
 
@@ -464,19 +464,45 @@ class PublishingSetServiceTest {
         assertThat(service.signingPolicy(ORG, "REPORT").requiredSignatures()).isEqualTo(1);
 
         PreparedPublishingSet prepared = prepareWithTwoSignatures();
-        service.updateSigningPolicy(ORG, "REPORT", 3, "admin");
+        service.updateSigningPolicy(ORG, "REPORT", 3, null, "admin");
 
         assertThat(prepared.requiredSignatures()).isEqualTo(2);
         assertThat(sets.get(prepared.setId()).getRequiredSignatures()).isEqualTo(2);
     }
 
     @Test
+    void attestationMode_defaultsToOptional_withoutAPolicy() {
+        assertThat(service.signingPolicy(ORG, "REPORT").attestationMode()).isEqualTo(AttestationMode.OPTIONAL);
+    }
+
+    @Test
+    void attestationMode_isStored_andKeptWhenAnUpdateLeavesItOut() {
+        var mandatory = service.updateSigningPolicy(ORG, "REPORT", 1, AttestationMode.MANDATORY, "admin");
+        assertThat(mandatory.get().attestationMode()).isEqualTo(AttestationMode.MANDATORY);
+
+        // Changing only the signature count (as the existing client does) must not reset the mode.
+        var countOnly = service.updateSigningPolicy(ORG, "REPORT", 2, null, "admin");
+
+        assertThat(countOnly.get().attestationMode()).isEqualTo(AttestationMode.MANDATORY);
+        assertThat(service.signingPolicy(ORG, "REPORT").attestationMode()).isEqualTo(AttestationMode.MANDATORY);
+        assertThat(service.signingPolicy(ORG, "REPORT").requiredSignatures()).isEqualTo(2);
+    }
+
+    @Test
+    void attestationMode_canBeSwitchedBackToOptional() {
+        service.updateSigningPolicy(ORG, "REPORT", 1, AttestationMode.MANDATORY, "admin");
+        service.updateSigningPolicy(ORG, "REPORT", 1, AttestationMode.OPTIONAL, "admin");
+
+        assertThat(service.signingPolicy(ORG, "REPORT").attestationMode()).isEqualTo(AttestationMode.OPTIONAL);
+    }
+
+    @Test
     void signingPolicy_outOfRange_isRefused() {
-        assertThat(service.updateSigningPolicy(ORG, "REPORT", 0, "admin").getLeft().getTitle())
+        assertThat(service.updateSigningPolicy(ORG, "REPORT", 0, null, "admin").getLeft().getTitle())
                 .isEqualTo(PublishingSetProblems.SIGNING_POLICY_INVALID);
-        assertThat(service.updateSigningPolicy(ORG, "REPORT", 11, "admin").getLeft().getTitle())
+        assertThat(service.updateSigningPolicy(ORG, "REPORT", 11, null, "admin").getLeft().getTitle())
                 .isEqualTo(PublishingSetProblems.SIGNING_POLICY_INVALID);
-        assertThat(service.updateSigningPolicy(ORG, "EVENTS", 2, "admin").getLeft().getTitle())
+        assertThat(service.updateSigningPolicy(ORG, "EVENTS", 2, null, "admin").getLeft().getTitle())
                 .isEqualTo(PublishingSetProblems.PUBLISHING_SET_MODULE_UNKNOWN);
     }
 

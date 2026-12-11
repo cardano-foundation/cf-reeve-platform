@@ -1,6 +1,9 @@
 package org.cardanofoundation.lob.app.reporting.service.attestation;
 
 import java.util.List;
+import java.util.Optional;
+
+import javax.annotation.Nullable;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -15,9 +18,11 @@ import io.vavr.control.Either;
 
 import org.cardanofoundation.lob.app.blockchain_common.domain.events.AttestedPublishBatch;
 import org.cardanofoundation.lob.app.blockchain_common.service_assistance.ReportManifest;
+import org.cardanofoundation.lob.app.keri_attestation.publishing_set.AttestationMode;
 import org.cardanofoundation.lob.app.keri_attestation.publishing_set.PreparedPublishingSet;
 import org.cardanofoundation.lob.app.keri_attestation.publishing_set.PublishingSetApi;
 import org.cardanofoundation.lob.app.keri_attestation.publishing_set.PublishingSetState;
+import org.cardanofoundation.lob.app.reporting.dto.AttestationPolicyView;
 import org.cardanofoundation.lob.app.reporting.dto.ReportResponseDto;
 import org.cardanofoundation.lob.app.reporting.mapper.ReportMapper;
 import org.cardanofoundation.lob.app.reporting.model.entity.ReportEntity;
@@ -49,8 +54,14 @@ public class ReportAttestedPublishService {
     private final KeycloakSecurityHelper securityHelper;
     private final ReportAttestedPublisher reportAttestedPublisher;
     private final ObjectProvider<PublishingSetApi> publishingSetApiProvider;
+    private final ReportAttestationPolicyGuard attestationPolicyGuard;
 
     public Either<ProblemDetail, PreparedPublishingSet> prepare(String organisationId, String reportId) {
+        Optional<ProblemDetail> notConfigured = attestationPolicyGuard.checkVleiConfigured(organisationId);
+        if (notConfigured.isPresent()) {
+            return Either.left(notConfigured.get());
+        }
+
         return api().flatMap(api -> api.prepare(organisationId, ReportManifest.MODULE, List.of(reportId),
                 securityHelper.getCurrentUserId()));
     }
@@ -76,15 +87,38 @@ public class ReportAttestedPublishService {
                 securityHelper.getCurrentUserId()));
     }
 
+    /**
+     * The Reports attestation policy and whether vLEI is configured. Without keri_attestation it still answers,
+     * as the default policy with vleiConfigured false, so the modal can show its Unconfigured state.
+     */
     @Transactional(readOnly = true)
-    public Either<ProblemDetail, PublishingSetApi.SigningPolicy> signingPolicy(String organisationId) {
-        return api().map(api -> api.signingPolicy(organisationId, ReportManifest.MODULE));
+    public Either<ProblemDetail, AttestationPolicyView> signingPolicy(String organisationId) {
+        boolean configured = attestationPolicyGuard.isVleiConfigured(organisationId);
+        PublishingSetApi api = publishingSetApiProvider.getIfAvailable();
+        if (api == null) {
+            return Either.right(new AttestationPolicyView(organisationId, ReportManifest.MODULE, 1,
+                    AttestationMode.OPTIONAL, false));
+        }
+
+        return Either.right(toView(api.signingPolicy(organisationId, ReportManifest.MODULE), configured));
     }
 
-    public Either<ProblemDetail, PublishingSetApi.SigningPolicy> updateSigningPolicy(String organisationId,
-                                                                                     int requiredSignatures) {
+    /** MANDATORY is refused until vLEI is configured: otherwise nobody in the organisation could publish a report. */
+    public Either<ProblemDetail, AttestationPolicyView> updateSigningPolicy(String organisationId, int requiredSignatures,
+                                                                          @Nullable AttestationMode attestationMode) {
+        boolean configured = attestationPolicyGuard.isVleiConfigured(organisationId);
+        if (attestationMode == AttestationMode.MANDATORY && !configured) {
+            return Either.left(attestationPolicyGuard.checkVleiConfigured(organisationId).orElseThrow());
+        }
+
         return api().flatMap(api -> api.updateSigningPolicy(organisationId, ReportManifest.MODULE, requiredSignatures,
-                securityHelper.getCurrentUserId()));
+                        attestationMode, securityHelper.getCurrentUserId()))
+                .map(policy -> toView(policy, configured));
+    }
+
+    private static AttestationPolicyView toView(PublishingSetApi.SigningPolicy policy, boolean configured) {
+        return new AttestationPolicyView(policy.organisationId(), policy.module(), policy.requiredSignatures(),
+                policy.attestationMode(), configured);
     }
 
     /**

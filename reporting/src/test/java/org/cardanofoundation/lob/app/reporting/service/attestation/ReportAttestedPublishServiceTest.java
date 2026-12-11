@@ -2,6 +2,7 @@ package org.cardanofoundation.lob.app.reporting.service.attestation;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
@@ -24,9 +25,11 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import org.cardanofoundation.lob.app.blockchain_common.domain.events.AttestedPublishBatch;
+import org.cardanofoundation.lob.app.keri_attestation.publishing_set.AttestationMode;
 import org.cardanofoundation.lob.app.keri_attestation.publishing_set.PreparedPublishingSet;
 import org.cardanofoundation.lob.app.keri_attestation.publishing_set.PublishingSetApi;
 import org.cardanofoundation.lob.app.keri_attestation.publishing_set.PublishingSetState;
+import org.cardanofoundation.lob.app.reporting.dto.AttestationPolicyView;
 import org.cardanofoundation.lob.app.reporting.dto.ReportResponseDto;
 import org.cardanofoundation.lob.app.reporting.dto.events.PublishReportEvent;
 import org.cardanofoundation.lob.app.reporting.mapper.ReportMapper;
@@ -49,6 +52,7 @@ class ReportAttestedPublishServiceTest {
     private PublishingSetApi publishingSetApi;
     private ObjectProvider<PublishingSetApi> apiProvider;
     private ReportAttestedPublishService service;
+    private ReportAttestationPolicyGuard policyGuard;
     private ReportEntity report;
 
     private final AttestedPublishBatch batch = new AttestedPublishBatch("set-1", 0, 1, "Eroot", List.of(), "1447",
@@ -69,8 +73,12 @@ class ReportAttestedPublishServiceTest {
         AuthenticationUserService users = mock(AuthenticationUserService.class);
         when(users.getCurrentUser()).thenReturn("alice");
 
+        policyGuard = mock(ReportAttestationPolicyGuard.class);
+        when(policyGuard.checkVleiConfigured(anyString())).thenReturn(Optional.empty());
+        when(policyGuard.isVleiConfigured(anyString())).thenReturn(true);
+
         service = new ReportAttestedPublishService(reportRepository, mapper, securityHelper,
-                new ReportAttestedPublisher(reportRepository, users, eventPublisher), apiProvider);
+                new ReportAttestedPublisher(reportRepository, users, eventPublisher), apiProvider, policyGuard);
         // default: the set is still waiting for its signature (not yet published server-side)
         when(publishingSetApi.get(anyString(), anyString())).thenReturn(Either.right(new PreparedPublishingSet(
                 "set-1", "REPORT", List.of("report-1"), 1, 1, "Eroot", PublishingSetState.PREPARED, java.time.LocalDateTime.now().plusHours(1),
@@ -139,6 +147,65 @@ class ReportAttestedPublishServiceTest {
         assertThat(service.publish(ORG, "report-1", "set-1", "cer-1").getLeft().getTitle())
                 .isEqualTo(ReportAttestedPublishService.ATTESTATION_UNAVAILABLE);
         verify(eventPublisher, never()).publishEvent(any());
+    }
+
+    @Test
+    void prepare_withoutVleiConfigured_isRefusedBeforeASetIsCreated() {
+        ProblemDetail notConfigured = ProblemDetail.forStatus(HttpStatus.CONFLICT);
+        notConfigured.setTitle(ReportAttestationPolicyGuard.VLEI_NOT_CONFIGURED);
+        when(policyGuard.checkVleiConfigured(ORG)).thenReturn(Optional.of(notConfigured));
+
+        assertThat(service.prepare(ORG, "report-1").getLeft().getTitle())
+                .isEqualTo(ReportAttestationPolicyGuard.VLEI_NOT_CONFIGURED);
+        verify(publishingSetApi, never()).prepare(anyString(), anyString(), anyList(), anyString());
+    }
+
+    @Test
+    void signingPolicy_returnsTheModeAndWhetherVleiIsConfigured() {
+        when(publishingSetApi.signingPolicy(ORG, "REPORT"))
+                .thenReturn(new PublishingSetApi.SigningPolicy(ORG, "REPORT", 2, AttestationMode.MANDATORY));
+
+        AttestationPolicyView view = service.signingPolicy(ORG).get();
+
+        assertThat(view.requiredSignatures()).isEqualTo(2);
+        assertThat(view.attestationMode()).isEqualTo(AttestationMode.MANDATORY);
+        assertThat(view.vleiConfigured()).isTrue();
+    }
+
+    @Test
+    void signingPolicy_withoutKeriAttestation_answersTheDefaultAsUnconfigured() {
+        when(apiProvider.getIfAvailable()).thenReturn(null);
+        when(policyGuard.isVleiConfigured(ORG)).thenReturn(false);
+
+        AttestationPolicyView view = service.signingPolicy(ORG).get();
+
+        assertThat(view.attestationMode()).isEqualTo(AttestationMode.OPTIONAL);
+        assertThat(view.requiredSignatures()).isEqualTo(1);
+        assertThat(view.vleiConfigured()).isFalse();
+    }
+
+    @Test
+    void updateSigningPolicy_mandatoryNeedsVleiConfigured() {
+        ProblemDetail notConfigured = ProblemDetail.forStatus(HttpStatus.CONFLICT);
+        notConfigured.setTitle(ReportAttestationPolicyGuard.VLEI_NOT_CONFIGURED);
+        when(policyGuard.isVleiConfigured(ORG)).thenReturn(false);
+        when(policyGuard.checkVleiConfigured(ORG)).thenReturn(Optional.of(notConfigured));
+
+        assertThat(service.updateSigningPolicy(ORG, 1, AttestationMode.MANDATORY).getLeft().getTitle())
+                .isEqualTo(ReportAttestationPolicyGuard.VLEI_NOT_CONFIGURED);
+        verify(publishingSetApi, never()).updateSigningPolicy(anyString(), anyString(), anyInt(), any(), anyString());
+    }
+
+    @Test
+    void updateSigningPolicy_optionalOrCountOnly_worksWithoutVlei() {
+        when(policyGuard.isVleiConfigured(ORG)).thenReturn(false);
+        when(publishingSetApi.updateSigningPolicy(ORG, "REPORT", 2, null, USER))
+                .thenReturn(Either.right(new PublishingSetApi.SigningPolicy(ORG, "REPORT", 2, AttestationMode.OPTIONAL)));
+
+        AttestationPolicyView view = service.updateSigningPolicy(ORG, 2, null).get();
+
+        assertThat(view.requiredSignatures()).isEqualTo(2);
+        assertThat(view.vleiConfigured()).isFalse();
     }
 
     @Test

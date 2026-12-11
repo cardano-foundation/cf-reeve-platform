@@ -85,6 +85,10 @@ public class Organisation extends CommonEntity implements Persistable<String> {
     @Column(name = "logo")
     private String logo;
 
+    /** ISO 17442 Legal Entity Identifier, needed to attest with vLEI. Null until an admin sets it. */
+    @Column(name = "lei", length = 20)
+    private String lei;
+
     public static String id(String countryCode, String taxIdNumber) {
         return digestAsHex("%s::%s".formatted(
                 countryCode, taxIdNumber
@@ -97,6 +101,10 @@ public class Organisation extends CommonEntity implements Persistable<String> {
 
     public boolean isPreApproveTransactionsDispatchEnabled() {
         return Optional.ofNullable(preApproveTransactionsDispatch).orElse(false);
+    }
+
+    public Optional<String> getLeiOptional() {
+        return Optional.ofNullable(lei);
     }
 
     public Optional<String> getDummyAccount() {

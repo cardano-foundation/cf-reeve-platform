@@ -96,19 +96,19 @@ public class ReportAttestedPublishController {
         return respond(attestedPublishService.reject(request.getOrganisationId(), request.getPublishingSetId()), HttpStatus.OK);
     }
 
-    @Operation(summary = "Multi-signature: signatures required before an attested report is published")
+    @Operation(summary = "Attestation policy for reports: required signatures, Mandatory/Optional, and whether vLEI is configured")
     @GetMapping(value = "/signing-policy", produces = APPLICATION_JSON_VALUE)
     @PreAuthorize("@permissions.can(#organisationId, 'attestation_settings', 'view')")
     public ResponseEntity<Object> signingPolicy(@RequestParam("organisationId") String organisationId) {
         return respond(attestedPublishService.signingPolicy(organisationId), HttpStatus.OK);
     }
 
-    @Operation(summary = "Multi-signature: set how many signatures an attested report needs (organisation admin)")
+    @Operation(summary = "Set the reports attestation policy: required signatures and Mandatory/Optional (organisation admin)")
     @PutMapping(value = "/signing-policy", produces = APPLICATION_JSON_VALUE, consumes = APPLICATION_JSON_VALUE)
     @PreAuthorize("@permissions.can(#request?.organisationId, 'attestation_settings', 'edit')")
     public ResponseEntity<Object> updateSigningPolicy(@Valid @RequestBody SigningPolicyRequest request) {
         return respond(attestedPublishService.updateSigningPolicy(request.getOrganisationId(),
-                request.getRequiredSignatures()), HttpStatus.OK);
+                request.getRequiredSignatures(), request.getAttestationMode()), HttpStatus.OK);
     }
 
     private static ResponseEntity<Object> respond(Either<ProblemDetail, ?> result, HttpStatus success) {

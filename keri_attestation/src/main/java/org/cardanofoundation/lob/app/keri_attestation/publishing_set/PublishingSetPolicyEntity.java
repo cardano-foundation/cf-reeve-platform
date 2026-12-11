@@ -5,6 +5,8 @@ import java.time.LocalDateTime;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.IdClass;
 import jakarta.persistence.Table;
@@ -15,6 +17,8 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+import org.hibernate.envers.Audited;
+
 /**
  * An organisation's signing rule for one module (LOB-2461-BE-governance-multisig): how many people must
  * sign a publishing set before it is published. No row means one signature (today's behaviour).
@@ -23,6 +27,7 @@ import lombok.Setter;
 @Getter
 @Setter
 @NoArgsConstructor
+@Audited
 @Entity(name = "keri_attestation.PublishingSetPolicyEntity")
 @Table(name = "keri_publishing_set_policy")
 @IdClass(PublishingSetPolicyEntity.Key.class)
@@ -38,6 +43,10 @@ public class PublishingSetPolicyEntity {
 
     @Column(name = "required_signatures", nullable = false)
     private int requiredSignatures;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "attestation_mode", nullable = false, length = 16)
+    private AttestationMode attestationMode = AttestationMode.OPTIONAL;
 
     @Column(name = "updated_by", nullable = false)
     private String updatedBy;

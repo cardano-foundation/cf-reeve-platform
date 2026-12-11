@@ -2,6 +2,8 @@ package org.cardanofoundation.lob.app.keri_attestation.publishing_set;
 
 import java.util.List;
 
+import javax.annotation.Nullable;
+
 import org.springframework.http.ProblemDetail;
 
 import io.vavr.control.Either;
@@ -60,12 +62,21 @@ public interface PublishingSetApi {
                                                                     String ceremonyId, String module,
                                                                     List<String> recordIds, String userId);
 
-    /** Signatures a new set of this module needs in this organisation (1 when no policy is set). */
+    /**
+     * The organisation's policy for this module: how many signatures a new set needs (1 when no policy is set)
+     * and whether attestation is mandatory (OPTIONAL when no policy is set).
+     */
     SigningPolicy signingPolicy(String organisationId, String module);
 
+    /**
+     * @param attestationMode the new mode, or null to keep the current one (OPTIONAL for a new policy)
+     */
     Either<ProblemDetail, SigningPolicy> updateSigningPolicy(String organisationId, String module,
-                                                             int requiredSignatures, String userId);
+                                                             int requiredSignatures,
+                                                             @Nullable AttestationMode attestationMode,
+                                                             String userId);
 
-    record SigningPolicy(String organisationId, String module, int requiredSignatures) {
+    record SigningPolicy(String organisationId, String module, int requiredSignatures,
+                         AttestationMode attestationMode) {
     }
 }

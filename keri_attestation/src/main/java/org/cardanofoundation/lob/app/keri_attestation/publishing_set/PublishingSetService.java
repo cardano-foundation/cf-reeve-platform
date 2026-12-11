@@ -15,6 +15,8 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
+import javax.annotation.Nullable;
+
 import lombok.extern.slf4j.Slf4j;
 
 import org.springframework.beans.factory.ObjectProvider;
@@ -484,7 +486,10 @@ public class PublishingSetService implements PublishingSetApi {
     @Override
     @Transactional(readOnly = true)
     public SigningPolicy signingPolicy(String organisationId, String module) {
-        return new SigningPolicy(organisationId, module, requiredSignatures(organisationId, module));
+        return policyRepository.findById(new PublishingSetPolicyEntity.Key(organisationId, module))
+                .map(policy -> new SigningPolicy(organisationId, module, policy.getRequiredSignatures(),
+                        policy.getAttestationMode()))
+                .orElseGet(() -> new SigningPolicy(organisationId, module, 1, AttestationMode.OPTIONAL));
     }
 
     /** The organisation's policy for the module; 1 (a single signature) when it has none. */
@@ -496,7 +501,9 @@ public class PublishingSetService implements PublishingSetApi {
 
     @Override
     public Either<ProblemDetail, SigningPolicy> updateSigningPolicy(String organisationId, String module,
-                                                                    int requiredSignatures, String userId) {
+                                                                    int requiredSignatures,
+                                                                    @Nullable AttestationMode attestationMode,
+                                                                    String userId) {
         if (!modules.containsKey(module)) {
             return Either.left(unknownModule(module));
         }
@@ -513,13 +520,16 @@ public class PublishingSetService implements PublishingSetApi {
                     return created;
                 });
         policy.setRequiredSignatures(requiredSignatures);
+        if (attestationMode != null) {
+            policy.setAttestationMode(attestationMode);
+        }
         policy.setUpdatedBy(userId);
         policy.setUpdatedAt(LocalDateTime.now(clock));
         policyRepository.save(policy);
-        log.info("Signing policy for {} in organisation {} set to {} signature(s) by {}", module, organisationId,
-                requiredSignatures, userId);
+        log.info("Signing policy for {} in organisation {} set to {} signature(s), attestation {} by {}", module,
+                organisationId, requiredSignatures, policy.getAttestationMode(), userId);
 
-        return Either.right(new SigningPolicy(organisationId, module, requiredSignatures));
+        return Either.right(new SigningPolicy(organisationId, module, requiredSignatures, policy.getAttestationMode()));
     }
 
     /** Rolls back {@link #publishOnAnchor}'s transaction, carrying the module's problem out. */
