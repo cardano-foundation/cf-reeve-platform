@@ -102,6 +102,10 @@ public class PublishingSetEntity implements Persistable<String> {
     @Column(name = "rejected_by")
     private String rejectedBy;
 
+    /** LOB-2531: the rejecting co-signer's Reeve username, shown to the other signers instead of the id. */
+    @Column(name = "rejected_by_name")
+    private String rejectedByName;
+
     @Column(name = "rejected_at")
     private LocalDateTime rejectedAt;
 

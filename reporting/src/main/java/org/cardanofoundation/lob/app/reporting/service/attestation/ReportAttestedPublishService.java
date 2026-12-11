@@ -9,6 +9,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.stereotype.Service;
@@ -16,6 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import io.vavr.control.Either;
 
+import org.cardanofoundation.lob.app.blockchain_common.domain.LedgerDispatchStatus;
 import org.cardanofoundation.lob.app.blockchain_common.domain.events.AttestedPublishBatch;
 import org.cardanofoundation.lob.app.blockchain_common.service_assistance.ReportManifest;
 import org.cardanofoundation.lob.app.keri_attestation.publishing_set.AttestationMode;
@@ -24,6 +26,7 @@ import org.cardanofoundation.lob.app.keri_attestation.publishing_set.PublishingS
 import org.cardanofoundation.lob.app.keri_attestation.publishing_set.PublishingSetState;
 import org.cardanofoundation.lob.app.reporting.dto.AttestationPolicyView;
 import org.cardanofoundation.lob.app.reporting.dto.ReportResponseDto;
+import org.cardanofoundation.lob.app.reporting.dto.events.RetryReportBroadcastEvent;
 import org.cardanofoundation.lob.app.reporting.mapper.ReportMapper;
 import org.cardanofoundation.lob.app.reporting.model.entity.ReportEntity;
 import org.cardanofoundation.lob.app.reporting.repository.ReportingRepository;
@@ -48,6 +51,7 @@ import org.cardanofoundation.lob.app.support.security.KeycloakSecurityHelper;
 public class ReportAttestedPublishService {
 
     public static final String ATTESTATION_UNAVAILABLE = "ATTESTATION_UNAVAILABLE";
+    public static final String REPORT_BROADCAST_NOT_FAILED = "REPORT_BROADCAST_NOT_FAILED";
 
     private final ReportingRepository reportRepository;
     private final ReportMapper reportMapper;
@@ -55,6 +59,7 @@ public class ReportAttestedPublishService {
     private final ReportAttestedPublisher reportAttestedPublisher;
     private final ObjectProvider<PublishingSetApi> publishingSetApiProvider;
     private final ReportAttestationPolicyGuard attestationPolicyGuard;
+    private final ApplicationEventPublisher applicationEventPublisher;
 
     public Either<ProblemDetail, PreparedPublishingSet> prepare(String organisationId, String reportId) {
         Optional<ProblemDetail> notConfigured = attestationPolicyGuard.checkVleiConfigured(organisationId);
@@ -77,7 +82,8 @@ public class ReportAttestedPublishService {
 
     /** Multi-signature: a co-signer refuses; the session ends and the report is unlocked, unchanged. */
     public Either<ProblemDetail, PreparedPublishingSet> reject(String organisationId, String publishingSetId) {
-        return api().flatMap(api -> api.reject(organisationId, publishingSetId, securityHelper.getCurrentUserId()));
+        return api().flatMap(api -> api.reject(organisationId, publishingSetId,
+                securityHelper.getCurrentUserId(), securityHelper.getCurrentUser()));
     }
 
     /** Multi-signature: the report sets waiting for the current user's signature. */
@@ -119,6 +125,30 @@ public class ReportAttestedPublishService {
     private static AttestationPolicyView toView(PublishingSetApi.SigningPolicy policy, boolean configured) {
         return new AttestationPolicyView(policy.organisationId(), policy.module(), policy.requiredSignatures(),
                 policy.attestationMode(), configured);
+    }
+
+    /**
+     * LOB-2526 Retry Broadcast. Only for a published report whose broadcast failed: the publisher sends its failed
+     * transactions again with the same signed data. The report isn't changed and nobody signs again; transactions
+     * already on-chain are never sent twice.
+     */
+    public Either<ProblemDetail, ReportResponseDto> retryBroadcast(String organisationId, String reportId) {
+        Optional<ReportEntity> found = reportRepository.findByOrganisationIdAndId(organisationId, reportId);
+        if (found.isEmpty()) {
+            return Either.left(ReportAttestedPublisher.problem(HttpStatus.NOT_FOUND, "REPORT_NOT_FOUND",
+                    "Report %s not found.".formatted(reportId)));
+        }
+        ReportEntity report = found.get();
+        if (!report.isLedgerDispatchApproved() || report.getLedgerDispatchStatus() != LedgerDispatchStatus.FAILED) {
+            return Either.left(ReportAttestedPublisher.problem(HttpStatus.CONFLICT, REPORT_BROADCAST_NOT_FAILED,
+                    "Report %s has no failed broadcast to retry (status %s).".formatted(reportId, report.getLedgerDispatchStatus())));
+        }
+
+        applicationEventPublisher.publishEvent(new RetryReportBroadcastEvent(organisationId, reportId,
+                securityHelper.getCurrentUserId()));
+        log.info("Retry broadcast requested for report {} in organisation {}", reportId, organisationId);
+
+        return Either.right(reportMapper.toResponseDto(report));
     }
 
     /**

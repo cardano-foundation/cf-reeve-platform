@@ -86,7 +86,7 @@ class KeriAttestationControllerTest {
     }
 
     private static CeremonyView ceremonyView(CeremonyState state) {
-        return new CeremonyView(CEREMONY_ID, state, new RequiredSteps(false, false, false), null, null, null, null,
+        return new CeremonyView(CEREMONY_ID, state, new RequiredSteps(false, false, false), null, null, null, null, null,
                 null, null);
     }
 
@@ -238,7 +238,9 @@ class KeriAttestationControllerTest {
 
     @Test
     void createCeremonyHappyPathReturns201WithCeremonyView() throws Exception {
-        when(ceremonyService.create(USER_ID, ORGANISATION_ID, "DOCUMENT", "doc-1"))
+        when(securityHelper.getCurrentUser()).thenReturn("alice");
+        // The caller's username goes with the ceremony: the fallback signer name in attestation details (LOB-2534)
+        when(ceremonyService.create(USER_ID, "alice", ORGANISATION_ID, "DOCUMENT", "doc-1"))
                 .thenReturn(Either.right(ceremonyView(CeremonyState.CREATED)));
 
         mockMvc.perform(post("/api/v1/keri-attestation/organisations/{organisationId}/ceremonies", ORGANISATION_ID)

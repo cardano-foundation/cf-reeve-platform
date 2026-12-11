@@ -1,5 +1,9 @@
 package org.cardanofoundation.lob.app.keri_attestation.service;
 
+import java.time.LocalDateTime;
+
+import javax.annotation.Nullable;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 
@@ -28,7 +32,27 @@ public final class KeriAttestationProblems {
     public static final String IDENTITY_RESET = "IDENTITY_RESET";
     public static final String KERI_WALLET_TIMEOUT = "KERI_WALLET_TIMEOUT";
     public static final String KERI_STEP_TIMED_OUT = "KERI_STEP_TIMED_OUT";
+    /** The credential failed validation for a reason none of the specific codes below covers: a malformed
+     *  or tampered chain, a credential not issued to the presenting wallet, a broken edge. */
     public static final String CREDENTIAL_REJECTED = "CREDENTIAL_REJECTED";
+    /** LOB-2531: the credential, or one it chains to, was revoked by its issuer. When the issuer's registry
+     *  (or the presented chain) dates the revocation, the problem carries it as {@link #CREDENTIAL_INVALID_SINCE}.
+     *  vLEI credentials don't expire, they are revoked, so this is also the "expired" case. */
+    public static final String CREDENTIAL_REVOKED = "CREDENTIAL_REVOKED";
+    /** LOB-2531: the credential's schema isn't one this deployment accepts, or isn't the schema it was
+     *  presented as. */
+    public static final String CREDENTIAL_SCHEMA_NOT_ACCEPTED = "CREDENTIAL_SCHEMA_NOT_ACCEPTED";
+    /** LOB-2531: the issuer (standalone schema) or the chain's root (chained schema) isn't trusted. */
+    public static final String CREDENTIAL_ISSUER_NOT_TRUSTED = "CREDENTIAL_ISSUER_NOT_TRUSTED";
+    /** LOB-2531: the issuer's registry couldn't confirm the credential is still issued. Fails closed: an
+     *  unanswered revocation question is not a "no". */
+    public static final String CREDENTIAL_STATUS_UNKNOWN = "CREDENTIAL_STATUS_UNKNOWN";
+    /** LOB-2531, raised by the signer checks (LOB-2502): the credential's LEI isn't the organisation's LEI. */
+    public static final String CREDENTIAL_LEI_MISMATCH = "CREDENTIAL_LEI_MISMATCH";
+    /** LOB-2531, raised by the signer checks (LOB-2502): the signer's role isn't accepted for this module. */
+    public static final String SIGNER_ROLE_NOT_ALLOWED = "SIGNER_ROLE_NOT_ALLOWED";
+    /** Problem property (UTC {@link LocalDateTime}): when the credential stopped being valid. */
+    public static final String CREDENTIAL_INVALID_SINCE = "credentialInvalidSince";
     /** An IPEX exchange (apply/agree/admit) could not be built or sent to the linked AID — a
      *  transport/protocol failure talking to the KERI agent, distinct from {@link #KERI_WALLET_TIMEOUT}
      *  (no reply arrived in time) and {@link #CREDENTIAL_REJECTED} (a reply arrived but failed content
@@ -92,5 +116,23 @@ public final class KeriAttestationProblems {
 
     public static ProblemDetail serviceUnavailable(String title, String detail) {
         return of(HttpStatus.SERVICE_UNAVAILABLE, title, detail);
+    }
+
+    /** A 422 credential failure, dated with when the credential stopped being valid when that is known. */
+    public static ProblemDetail credentialProblem(String title, String detail, @Nullable LocalDateTime invalidSince) {
+        ProblemDetail problem = unprocessable(title, detail);
+        if (invalidSince != null) {
+            problem.setProperty(CREDENTIAL_INVALID_SINCE, invalidSince);
+        }
+        return problem;
+    }
+
+    /** The {@link #CREDENTIAL_INVALID_SINCE} property of a problem, if it has one. */
+    @Nullable
+    public static LocalDateTime credentialInvalidSince(@Nullable ProblemDetail problem) {
+        if (problem == null || problem.getProperties() == null) {
+            return null;
+        }
+        return problem.getProperties().get(CREDENTIAL_INVALID_SINCE) instanceof LocalDateTime since ? since : null;
     }
 }

@@ -56,6 +56,15 @@ public class ReportAttestedPublishController {
         return respond(attestedPublishService.prepare(request.getOrganisationId(), request.getReportId()), HttpStatus.CREATED);
     }
 
+    @Operation(summary = "Retry Broadcast: send again the report's transactions that failed, with the same signed data (no new signatures)")
+    @PostMapping(value = "/retry-broadcast", produces = APPLICATION_JSON_VALUE, consumes = APPLICATION_JSON_VALUE)
+    @PreAuthorize("@permissions.can(#request?.organisationId, 'reports', 'attest')")
+    public ResponseEntity<Object> retryBroadcast(@Valid @RequestBody ReportIdRequest request) {
+        log.debug("POST attested-publish/retry-broadcast - Org: {}, Report: {}", request.getOrganisationId(), request.getReportId());
+
+        return respond(attestedPublishService.retryBroadcast(request.getOrganisationId(), request.getReportId()), HttpStatus.ACCEPTED);
+    }
+
     @Operation(summary = "Get a publishing set")
     @GetMapping(value = "/{publishingSetId}", produces = APPLICATION_JSON_VALUE)
     @PreAuthorize("@permissions.can(#organisationId, 'reports', 'attest')")

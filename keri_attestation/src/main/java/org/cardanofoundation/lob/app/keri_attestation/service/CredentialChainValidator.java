@@ -1,5 +1,6 @@
 package org.cardanofoundation.lob.app.keri_attestation.service;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -8,6 +9,8 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+
+import javax.annotation.Nullable;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -157,13 +160,13 @@ public class CredentialChainValidator {
     private record IndexedChain(Map<String, Map<String, Object>> acdcBySaid,
             Map<String, Map<String, Object>> issByCredentialSaid,
             Map<String, String> registryControllerByRegistryId,
-            Set<String> revokedCredentialSaids) {
+            Map<String, Map<String, Object>> revByCredentialSaid) {
     }
 
     @SuppressWarnings("unchecked")
     private static Either<ProblemDetail, IndexedChain> indexChain(List<Map<String, Object>> parsed) {
         IndexedChain chain = new IndexedChain(new LinkedHashMap<>(), new HashMap<>(), new HashMap<>(),
-                new HashSet<>());
+                new HashMap<>());
 
         for (Map<String, Object> eventData : parsed) {
             Map<String, Object> event = (Map<String, Object>) eventData.get("event");
@@ -200,7 +203,7 @@ public class CredentialChainValidator {
             // KERI TELs are append-only and revocation is terminal — a rev event can never be
             // "undone" by a later iss for the same credential SAID (SAIDs are fixed at issuance),
             // so presence anywhere in the stream is sufficient; stream order need not be checked.
-            case "rev" -> chain.revokedCredentialSaids().add((String) event.get("i"));
+            case "rev" -> chain.revByCredentialSaid().put((String) event.get("i"), event);
             default -> {
                 // icp/ixn/rot/vcp/... are irrelevant to content validation.
             }
@@ -218,12 +221,13 @@ public class CredentialChainValidator {
 
         String leafSchema = (String) leaf.get("s");
         if (claimedSchemaSaid != null && !claimedSchemaSaid.equals(leafSchema)) {
-            return reject("Credential %s has schema %s, not the claimed %s."
+            return reject(KeriAttestationProblems.CREDENTIAL_SCHEMA_NOT_ACCEPTED, "Credential %s has schema %s, not the claimed %s."
                     .formatted(expectedCredentialSaid, leafSchema, claimedSchemaSaid));
         }
         CredentialSchema schema = registry.find(leafSchema).orElse(null);
         if (schema == null) {
-            return reject("Credential %s has schema %s, which this deployment does not accept."
+            return reject(KeriAttestationProblems.CREDENTIAL_SCHEMA_NOT_ACCEPTED,
+                    "Credential %s has schema %s, which this deployment does not accept."
                     .formatted(expectedCredentialSaid, leafSchema));
         }
         return Either.right(schema);
@@ -243,18 +247,21 @@ public class CredentialChainValidator {
         List<String> anchors = schema.trustAnchors();
         if (schema.trustModel() == TrustModel.STANDALONE) {
             if (!anchors.contains(leafIssuer)) {
-                return reject("Credential issuer %s is not a trusted issuer of schema %s."
+                return reject(KeriAttestationProblems.CREDENTIAL_ISSUER_NOT_TRUSTED,
+                        "Credential issuer %s is not a trusted issuer of schema %s."
                         .formatted(leafIssuer, schema.displayName()));
             }
             return Either.right(leafIssuer);
         }
         if (rootIssuers.isEmpty()) {
-            return reject(("Credential chain for schema %s terminates at no root, so it cannot be traced "
+            return reject(KeriAttestationProblems.CREDENTIAL_ISSUER_NOT_TRUSTED,
+                    ("Credential chain for schema %s terminates at no root, so it cannot be traced "
                     + "to a trusted root.").formatted(schema.displayName()));
         }
         for (String root : rootIssuers) {
             if (!anchors.contains(root)) {
-                return reject(("Credential chain for schema %s terminates at root issuer %s, which is not "
+                return reject(KeriAttestationProblems.CREDENTIAL_ISSUER_NOT_TRUSTED,
+                        ("Credential chain for schema %s terminates at root issuer %s, which is not "
                         + "a trusted root.").formatted(schema.displayName(), root));
             }
         }
@@ -292,7 +299,7 @@ public class CredentialChainValidator {
             return authentic;
         }
         Either<ProblemDetail, Void> tel = checkTel(nodeSaid, (String) node.get("ri"), chain.issByCredentialSaid(),
-                chain.revokedCredentialSaids());
+                chain.revByCredentialSaid());
         if (tel.isLeft()) {
             return tel;
         }
@@ -375,22 +382,28 @@ public class CredentialChainValidator {
      * this one.
      */
     private Either<ProblemDetail, Void> checkTel(String credentialSaid, String registryId,
-            Map<String, Map<String, Object>> issByCredentialSaid, Set<String> revokedCredentialSaids) {
+            Map<String, Map<String, Object>> issByCredentialSaid, Map<String, Map<String, Object>> revByCredentialSaid) {
         if (!issByCredentialSaid.containsKey(credentialSaid)) {
             return reject("Credential %s has no issuance (iss) event in the presented chain.".formatted(credentialSaid));
         }
-        if (revokedCredentialSaids.contains(credentialSaid)) {
-            return reject("Credential %s has been revoked.".formatted(credentialSaid));
+        Map<String, Object> rev = revByCredentialSaid.get(credentialSaid);
+        if (rev != null) {
+            LocalDateTime revokedAt = CredentialTelStateReader.parseKeriDateTime(rev.get("dt"));
+            return revoked("Credential %s has been revoked%s.".formatted(credentialSaid, onDate(revokedAt)), revokedAt);
         }
         CredentialTelStateReader telStateReader = telStateReaderProvider.getIfAvailable();
         if (telStateReader == null) {
-            return reject(("Credential %s cannot be checked for revocation: no KERI agent is configured to "
+            return reject(KeriAttestationProblems.CREDENTIAL_STATUS_UNKNOWN,
+                    ("Credential %s cannot be checked for revocation: no KERI agent is configured to "
                     + "ask its registry.").formatted(credentialSaid));
         }
-        return switch (telStateReader.statusOf(registryId, credentialSaid)) {
+        CredentialTelStateReader.TelState state = telStateReader.stateOf(registryId, credentialSaid);
+        return switch (state.status()) {
             case ISSUED -> Either.right(null);
-            case REVOKED -> reject("Credential %s has been revoked by its issuer.".formatted(credentialSaid));
-            case UNKNOWN -> reject(("Credential %s could not be confirmed as currently issued by its registry "
+            case REVOKED -> revoked("Credential %s has been revoked by its issuer%s."
+                    .formatted(credentialSaid, onDate(state.since())), state.since());
+            case UNKNOWN -> reject(KeriAttestationProblems.CREDENTIAL_STATUS_UNKNOWN,
+                    ("Credential %s could not be confirmed as currently issued by its registry "
                     + "(%s). Its current state is unknown, which is not the same as valid.")
                     .formatted(credentialSaid, registryId));
         };
@@ -500,6 +513,20 @@ public class CredentialChainValidator {
     }
 
     private static <T> Either<ProblemDetail, T> reject(String detail) {
-        return Either.left(KeriAttestationProblems.unprocessable(KeriAttestationProblems.CREDENTIAL_REJECTED, detail));
+        return reject(KeriAttestationProblems.CREDENTIAL_REJECTED, detail);
+    }
+
+    /** LOB-2531: a failure with its own code, so the UI can show the specific reason. */
+    private static <T> Either<ProblemDetail, T> reject(String title, String detail) {
+        return Either.left(KeriAttestationProblems.credentialProblem(title, detail, null));
+    }
+
+    private static <T> Either<ProblemDetail, T> revoked(String detail, @Nullable LocalDateTime revokedAt) {
+        return Either.left(KeriAttestationProblems.credentialProblem(KeriAttestationProblems.CREDENTIAL_REVOKED,
+                detail, revokedAt));
+    }
+
+    private static String onDate(@Nullable LocalDateTime at) {
+        return at == null ? "" : " on " + at.toLocalDate() + " (UTC)";
     }
 }

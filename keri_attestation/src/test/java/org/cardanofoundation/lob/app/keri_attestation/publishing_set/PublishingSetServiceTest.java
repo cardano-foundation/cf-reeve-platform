@@ -56,6 +56,7 @@ class PublishingSetServiceTest {
     private PublishingSetRecordLockRepository lockRepository;
     private PublishingSetSignatureRepository signatureRepository;
     private PublishingSetPolicyRepository policyRepository;
+    private SignerDetailsResolver signerDetailsResolver;
     private AttestationConsumptionApi consumptionApi;
     private Clock clock;
     private PublishingSetService service;
@@ -141,6 +142,13 @@ class PublishingSetServiceTest {
         lenient().when(lockRepository.findByModuleAndRecordIdInAndActiveTrue(anyString(), anyCollection())).thenAnswer(inv ->
                 locks.stream().filter(l -> l.isActive() && l.getModule().equals(inv.getArgument(0))
                         && inv.<java.util.Collection<String>>getArgument(1).contains(l.getRecordId())).toList());
+        lenient().when(lockRepository.findByModuleAndRecordIdIn(anyString(), anyCollection())).thenAnswer(inv ->
+                locks.stream().filter(l -> l.getModule().equals(inv.getArgument(0))
+                        && inv.<java.util.Collection<String>>getArgument(1).contains(l.getRecordId())).toList());
+        lenient().when(setRepository.findAllById(anyCollection())).thenAnswer(inv ->
+                inv.<java.util.Collection<String>>getArgument(0).stream().map(sets::get).filter(java.util.Objects::nonNull).toList());
+        lenient().when(signatureRepository.findBySetIdInOrderBySignedAtAsc(anyCollection())).thenAnswer(inv ->
+                signatures.stream().filter(sig -> inv.<java.util.Collection<String>>getArgument(0).contains(sig.getSetId())).toList());
         lenient().when(lockRepository.deactivateBySetId(anyString())).thenAnswer(inv -> {
             locks.stream().filter(l -> l.getSetId().equals(inv.getArgument(0))).forEach(l -> l.setActive(false));
             return 1;
@@ -150,8 +158,15 @@ class PublishingSetServiceTest {
         org.springframework.beans.factory.ObjectProvider<AttestationConsumptionApi> consumptionApiProvider =
                 mock(org.springframework.beans.factory.ObjectProvider.class);
         lenient().when(consumptionApiProvider.getObject()).thenReturn(consumptionApi);
+        signerDetailsResolver = mock(SignerDetailsResolver.class);
+        lenient().when(signerDetailsResolver.resolve(anyString(), anyString()))
+                .thenReturn(new SignerDetailsResolver.SignerDetails(null, null));
+        org.springframework.beans.factory.ObjectProvider<SignerDetailsResolver> signerDetailsProvider =
+                mock(org.springframework.beans.factory.ObjectProvider.class);
+        lenient().when(signerDetailsProvider.getIfAvailable()).thenReturn(signerDetailsResolver);
         service = new PublishingSetService(List.of(fakeModule), setRepository, lockRepository, signatureRepository,
-                policyRepository, consumptionApiProvider, properties, clockProvider(clock), 14_000, "P7D", 1447);
+                policyRepository, consumptionApiProvider, signerDetailsProvider, properties, clockProvider(clock), 14_000,
+                "P7D", 1447);
     }
 
     @SuppressWarnings("unchecked")
@@ -523,6 +538,44 @@ class PublishingSetServiceTest {
     }
 
     @Test
+    void aSignature_keepsWhoSigned_asTheResolverSaysAtSigningTime() {
+        when(signerDetailsResolver.resolve(USER, "cer-1"))
+                .thenReturn(new SignerDetailsResolver.SignerDetails("Ada Lovelace", "Foundation Employee"));
+        PreparedPublishingSet prepared = service.prepare(ORG, "REPORT", List.of("r1"), USER).get();
+        anchored("cer-1", prepared, USER, "Ecreator", "7");
+
+        service.publishOnAnchor("cer-1", prepared.setId(), USER);
+
+        assertThat(service.get(ORG, prepared.setId()).get().signatures()).singleElement().satisfies(sig -> {
+            assertThat(sig.signerName()).isEqualTo("Ada Lovelace");
+            assertThat(sig.credentialType()).isEqualTo("Foundation Employee");
+        });
+    }
+
+    @Test
+    void latestSigning_givesEachRecordItsSignedSet_andSkipsRecordsNeverAttested() {
+        PreparedPublishingSet prepared = service.prepare(ORG, "REPORT", List.of("r1"), USER).get();
+        anchored("cer-1", prepared, USER, "Ecreator", "7");
+        service.publishOnAnchor("cer-1", prepared.setId(), USER);
+
+        Map<String, PublishingSetApi.RecordSigning> signing = service.latestSigning(ORG, "REPORT", List.of("r1", "never"));
+
+        assertThat(signing).containsOnlyKeys("r1");
+        assertThat(signing.get("r1").state()).isEqualTo(PublishingSetState.SIGNED);
+        assertThat(signing.get("r1").signatures()).extracting(PreparedPublishingSet.Signature::aid).containsExactly("Ecreator");
+    }
+
+    @Test
+    void latestSigning_ignoresReleasedSets_andOtherOrganisations() {
+        PreparedPublishingSet released = service.prepare(ORG, "REPORT", List.of("r1"), USER).get();
+        service.release(ORG, released.setId(), USER);
+
+        assertThat(service.latestSigning(ORG, "REPORT", List.of("r1"))).isEmpty();
+        assertThat(service.latestSigning("other-org", "REPORT", List.of("r1"))).isEmpty();
+        assertThat(service.latestSigning(ORG, "REPORT", List.of())).isEmpty();
+    }
+
+    @Test
     void twoSignatures_creatorSigns_setWaitsForTheCoSigner_stillLocked_withTheLongerWindow() {
         PreparedPublishingSet prepared = prepareWithTwoSignatures();
         anchored("cer-1", prepared, USER, "Ecreator", "7");
@@ -688,10 +741,11 @@ class PublishingSetServiceTest {
         anchored("cer-1", prepared, USER, "Ecreator", "7");
         service.publishOnAnchor("cer-1", prepared.setId(), USER);
 
-        PreparedPublishingSet rejected = service.reject(ORG, prepared.setId(), COSIGNER).get();
+        PreparedPublishingSet rejected = service.reject(ORG, prepared.setId(), COSIGNER, "Carla Cosigner").get();
 
         assertThat(rejected.state()).isEqualTo(PublishingSetState.RELEASED);
         assertThat(rejected.rejectedBy()).isEqualTo(COSIGNER);
+        assertThat(rejected.rejectedByName()).isEqualTo("Carla Cosigner");
         assertThat(service.isLocked("REPORT", "r1")).isFalse();
         assertThat(service.pendingSignatures(ORG, "REPORT", "user-3")).isEmpty();
         assertThat(publishedBatches).isEmpty();
@@ -701,7 +755,7 @@ class PublishingSetServiceTest {
     void reject_byTheCreator_isRefused_theyCancelInstead() {
         PreparedPublishingSet prepared = prepareWithTwoSignatures();
 
-        assertThat(service.reject(ORG, prepared.setId(), USER).getLeft().getTitle())
+        assertThat(service.reject(ORG, prepared.setId(), USER, "Creator").getLeft().getTitle())
                 .isEqualTo(PublishingSetProblems.PUBLISHING_SET_INVALID_STATE);
     }
 

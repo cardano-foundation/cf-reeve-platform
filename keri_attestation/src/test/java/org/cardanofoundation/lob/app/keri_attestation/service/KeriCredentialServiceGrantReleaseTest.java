@@ -7,6 +7,7 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.RETURNS_DEFAULTS;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.inOrder;
@@ -248,6 +249,23 @@ class KeriCredentialServiceGrantReleaseTest {
         inOrder.verify(mockCorrelator).markAndDelete(GRANT_NOTIF_ID);
     }
 
+    /** What the validator returns for an untrusted issuer (LOB-2531: its own code, no date). */
+    private static ProblemDetail untrustedIssuer() {
+        return KeriAttestationProblems.credentialProblem(KeriAttestationProblems.CREDENTIAL_ISSUER_NOT_TRUSTED,
+                "untrusted issuer", null);
+    }
+
+    /** A validator rejection keeps its specific code on the ceremony, then the grant is released. */
+    private void assertValidationFailedThenReleased(Either<ProblemDetail, CeremonyView> result) {
+        assertTrue(result.isLeft());
+        assertEquals(KeriAttestationProblems.CREDENTIAL_ISSUER_NOT_TRUSTED, result.getLeft().getTitle());
+        InOrder inOrder = inOrder(ceremonyService, mockCorrelator);
+        inOrder.verify(ceremonyService).failStep(eq(CEREMONY_ID), eq(GENERATION),
+                eq(CeremonyState.CREDENTIAL_REQUESTED), eq(KeriAttestationProblems.CREDENTIAL_ISSUER_NOT_TRUSTED),
+                eq("untrusted issuer"), isNull());
+        inOrder.verify(mockCorrelator).markAndDelete(GRANT_NOTIF_ID);
+    }
+
     @Test
     void grantWithoutEmbeddedAcdcIsReleased() {
         beginFreshStep();
@@ -287,11 +305,10 @@ class KeriCredentialServiceGrantReleaseTest {
         admitSucceeds();
         when(cesrFetcher.fetch(CREDENTIAL_SAID)).thenReturn(Optional.of("cesr"));
         when(validator.validate(eq("cesr"), eq(LINKED_AID), eq(CREDENTIAL_SAID), any()))
-                .thenReturn(Either.left(ProblemDetail.forStatusAndDetail(
-                        org.springframework.http.HttpStatus.UNPROCESSABLE_ENTITY, "untrusted issuer")));
+                .thenReturn(Either.left(untrustedIssuer()));
 
-        assertFailedThenReleased(service(mockCorrelator).presentCredential(CEREMONY_ID, ORGANISATION_ID, USER_ID, false),
-                KeriAttestationProblems.CREDENTIAL_REJECTED);
+        assertValidationFailedThenReleased(
+                service(mockCorrelator).presentCredential(CEREMONY_ID, ORGANISATION_ID, USER_ID, false));
     }
 
     @Test
@@ -315,11 +332,10 @@ class KeriCredentialServiceGrantReleaseTest {
                 .thenReturn(Optional.of(new CorrelatedNotification(GRANT_NOTIF_ID, GRANT_SAID, grantExn(SCHEMA_SAID))));
         admitSucceeds();
         when(cesrFetcher.fetch(CREDENTIAL_SAID)).thenReturn(Optional.of("cesr"));
-        when(validator.validate(any(), any(), any(), any())).thenReturn(Either.left(ProblemDetail.forStatusAndDetail(
-                org.springframework.http.HttpStatus.UNPROCESSABLE_ENTITY, "untrusted issuer")));
+        when(validator.validate(any(), any(), any(), any())).thenReturn(Either.left(untrustedIssuer()));
 
-        assertFailedThenReleased(service(mockCorrelator).presentCredential(CEREMONY_ID, ORGANISATION_ID, USER_ID, false),
-                KeriAttestationProblems.CREDENTIAL_REJECTED);
+        assertValidationFailedThenReleased(
+                service(mockCorrelator).presentCredential(CEREMONY_ID, ORGANISATION_ID, USER_ID, false));
     }
 
     @Test
@@ -337,8 +353,7 @@ class KeriCredentialServiceGrantReleaseTest {
                 .e(Map.of("acdc", Map.of("d", CREDENTIAL_SAID, "s", SCHEMA_SAID))))));
         admitSucceeds();
         when(cesrFetcher.fetch(CREDENTIAL_SAID)).thenReturn(Optional.of("cesr"));
-        when(validator.validate(any(), any(), any(), any())).thenReturn(Either.left(ProblemDetail.forStatusAndDetail(
-                org.springframework.http.HttpStatus.UNPROCESSABLE_ENTITY, "untrusted issuer")));
+        when(validator.validate(any(), any(), any(), any())).thenReturn(Either.left(untrustedIssuer()));
         KeriCredentialService service = service(new KeriNotificationCorrelator(keriClient, properties()));
         when(ceremonyService.beginStep(CEREMONY_ID, ORGANISATION_ID, USER_ID, CeremonyState.OOBI_RESOLVED,
                 CeremonyState.CREDENTIAL_REQUESTED, false)).thenReturn(Either.right(ceremony()))
@@ -347,7 +362,7 @@ class KeriCredentialServiceGrantReleaseTest {
         Either<ProblemDetail, CeremonyView> first = service.presentCredential(CEREMONY_ID, ORGANISATION_ID, USER_ID, false);
         Either<ProblemDetail, CeremonyView> second = service.presentCredential(CEREMONY_ID, ORGANISATION_ID, USER_ID, false);
 
-        assertEquals(KeriAttestationProblems.CREDENTIAL_REJECTED, first.getLeft().getTitle());
+        assertEquals(KeriAttestationProblems.CREDENTIAL_ISSUER_NOT_TRUSTED, first.getLeft().getTitle());
         assertTrue(queue.isEmpty(), "the rejected grant must be gone from the agent's queue");
         assertEquals(KeriAttestationProblems.KERI_WALLET_TIMEOUT, second.getLeft().getTitle());
         verify(ipex, times(1)).admit(any());

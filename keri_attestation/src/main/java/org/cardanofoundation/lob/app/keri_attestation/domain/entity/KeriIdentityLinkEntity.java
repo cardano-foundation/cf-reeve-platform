@@ -70,6 +70,14 @@ public class KeriIdentityLinkEntity implements Persistable<String> {
     @Column(name = "credential_schema_said")
     private String credentialSchemaSaid;
 
+    /** Holder's name from the linked credential, when it carries one (LOB-2534). */
+    @Column(name = "holder_name")
+    private String holderName;
+
+    /** Name of the linked credential's schema, e.g. "Foundation Employee" (LOB-2534). */
+    @Column(name = "credential_type")
+    private String credentialType;
+
     /** Tx hash of the CONFIRMED (or verified-external) AUTH_BEGIN transaction. */
     @Nullable
     @Column(name = "auth_begin_tx_hash")

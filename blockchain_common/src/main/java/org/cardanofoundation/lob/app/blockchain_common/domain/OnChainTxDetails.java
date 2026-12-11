@@ -10,6 +10,13 @@ import lombok.*;
 @ToString
 public class OnChainTxDetails {
 
+    /** Block number the transaction is in. Null from an older follower (LOB-2526). */
+    private Long blockHeight;
+
+    /** Block time, seconds since the epoch. Null from an older follower (LOB-2526). */
+    private Long blockTime;
+
+
     private String transactionHash;
     private String blockHash;
     private long absoluteSlot;

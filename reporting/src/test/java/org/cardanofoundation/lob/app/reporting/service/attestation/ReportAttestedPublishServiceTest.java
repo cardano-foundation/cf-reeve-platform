@@ -24,6 +24,7 @@ import org.mockito.ArgumentCaptor;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import org.cardanofoundation.lob.app.blockchain_common.domain.LedgerDispatchStatus;
 import org.cardanofoundation.lob.app.blockchain_common.domain.events.AttestedPublishBatch;
 import org.cardanofoundation.lob.app.keri_attestation.publishing_set.AttestationMode;
 import org.cardanofoundation.lob.app.keri_attestation.publishing_set.PreparedPublishingSet;
@@ -32,6 +33,7 @@ import org.cardanofoundation.lob.app.keri_attestation.publishing_set.PublishingS
 import org.cardanofoundation.lob.app.reporting.dto.AttestationPolicyView;
 import org.cardanofoundation.lob.app.reporting.dto.ReportResponseDto;
 import org.cardanofoundation.lob.app.reporting.dto.events.PublishReportEvent;
+import org.cardanofoundation.lob.app.reporting.dto.events.RetryReportBroadcastEvent;
 import org.cardanofoundation.lob.app.reporting.mapper.ReportMapper;
 import org.cardanofoundation.lob.app.reporting.model.entity.ReportEntity;
 import org.cardanofoundation.lob.app.reporting.model.entity.ReportTemplateEntity;
@@ -68,6 +70,7 @@ class ReportAttestedPublishServiceTest {
         when(apiProvider.getIfAvailable()).thenReturn(publishingSetApi);
         KeycloakSecurityHelper securityHelper = mock(KeycloakSecurityHelper.class);
         when(securityHelper.getCurrentUserId()).thenReturn(USER);
+        when(securityHelper.getCurrentUser()).thenReturn("Carla Cosigner");
         ReportMapper mapper = mock(ReportMapper.class);
         when(mapper.toResponseDto(any())).thenReturn(ReportResponseDto.builder().build());
         AuthenticationUserService users = mock(AuthenticationUserService.class);
@@ -78,11 +81,11 @@ class ReportAttestedPublishServiceTest {
         when(policyGuard.isVleiConfigured(anyString())).thenReturn(true);
 
         service = new ReportAttestedPublishService(reportRepository, mapper, securityHelper,
-                new ReportAttestedPublisher(reportRepository, users, eventPublisher), apiProvider, policyGuard);
+                new ReportAttestedPublisher(reportRepository, users, eventPublisher), apiProvider, policyGuard, eventPublisher);
         // default: the set is still waiting for its signature (not yet published server-side)
         when(publishingSetApi.get(anyString(), anyString())).thenReturn(Either.right(new PreparedPublishingSet(
                 "set-1", "REPORT", List.of("report-1"), 1, 1, "Eroot", PublishingSetState.PREPARED, java.time.LocalDateTime.now().plusHours(1),
-                "user-1", 1, List.of(), null)));
+                "user-1", 1, List.of(), null, null)));
 
         report = new ReportEntity();
         report.setId("report-1");
@@ -97,6 +100,15 @@ class ReportAttestedPublishServiceTest {
         report.setFields(new java.util.ArrayList<>());
         when(reportRepository.findByOrganisationIdAndIdForUpdate(ORG, "report-1")).thenReturn(Optional.of(report));
         when(reportRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+    }
+
+    @Test
+    void reject_passesTheRejectersNameSoOtherSignersSeeWhoRejected() {
+        PreparedPublishingSet released = new PreparedPublishingSet("set-1", "REPORT", List.of("report-1"), 1, 1, "Eroot",
+                PublishingSetState.RELEASED, java.time.LocalDateTime.now(), "user-1", 2, List.of(), USER, "Carla Cosigner");
+        when(publishingSetApi.reject(ORG, "set-1", USER, "Carla Cosigner")).thenReturn(Either.right(released));
+
+        assertThat(service.reject(ORG, "set-1").get().rejectedByName()).isEqualTo("Carla Cosigner");
     }
 
     @Test
@@ -209,6 +221,46 @@ class ReportAttestedPublishServiceTest {
     }
 
     @Test
+    void retryBroadcast_failedReport_asksThePublisherToSendAgain() {
+        report.setLedgerDispatchApproved(true);
+        report.setLedgerDispatchStatus(LedgerDispatchStatus.FAILED);
+        when(reportRepository.findByOrganisationIdAndId(ORG, "report-1")).thenReturn(Optional.of(report));
+
+        assertThat(service.retryBroadcast(ORG, "report-1").isRight()).isTrue();
+
+        ArgumentCaptor<Object> event = ArgumentCaptor.forClass(Object.class);
+        verify(eventPublisher).publishEvent(event.capture());
+        assertThat(event.getValue()).isInstanceOfSatisfying(RetryReportBroadcastEvent.class, retry -> {
+            assertThat(retry.getOrganisationId()).isEqualTo(ORG);
+            assertThat(retry.getReportId()).isEqualTo("report-1");
+            assertThat(retry.getRequestedBy()).isEqualTo(USER);
+        });
+    }
+
+    @Test
+    void retryBroadcast_isRefusedUnlessTheBroadcastFailed() {
+        report.setLedgerDispatchApproved(true);
+        report.setLedgerDispatchStatus(LedgerDispatchStatus.FINALIZED);
+        when(reportRepository.findByOrganisationIdAndId(ORG, "report-1")).thenReturn(Optional.of(report));
+
+        assertThat(service.retryBroadcast(ORG, "report-1").getLeft().getTitle())
+                .isEqualTo(ReportAttestedPublishService.REPORT_BROADCAST_NOT_FAILED);
+
+        report.setLedgerDispatchApproved(false);
+        report.setLedgerDispatchStatus(LedgerDispatchStatus.FAILED);
+        assertThat(service.retryBroadcast(ORG, "report-1").getLeft().getTitle())
+                .isEqualTo(ReportAttestedPublishService.REPORT_BROADCAST_NOT_FAILED);
+        verify(eventPublisher, never()).publishEvent(any());
+    }
+
+    @Test
+    void retryBroadcast_unknownReport_isNotFound() {
+        when(reportRepository.findByOrganisationIdAndId(ORG, "nope")).thenReturn(Optional.empty());
+
+        assertThat(service.retryBroadcast(ORG, "nope").getLeft().getStatus()).isEqualTo(404);
+    }
+
+    @Test
     void lockGuard_blocksOnlyWhileASetIsAwaitingSignature() {
         ReportPublishingLockGuard guard = new ReportPublishingLockGuard(apiProvider);
         when(publishingSetApi.isLocked("REPORT", "report-1")).thenReturn(true);
@@ -227,7 +279,7 @@ class ReportAttestedPublishServiceTest {
         when(reportRepository.findByOrganisationIdAndId(ORG, "report-1")).thenReturn(Optional.of(report));
         when(publishingSetApi.get(ORG, "set-1")).thenReturn(Either.right(new PreparedPublishingSet(
                 "set-1", "REPORT", List.of("report-1"), 1, 1, "Eroot", PublishingSetState.SIGNED, java.time.LocalDateTime.now(),
-                "user-1", 1, List.of(), null)));
+                "user-1", 1, List.of(), null, null)));
 
         Either<ProblemDetail, ReportResponseDto> result = service.publish(ORG, "report-1", "set-1", "cer-1");
 

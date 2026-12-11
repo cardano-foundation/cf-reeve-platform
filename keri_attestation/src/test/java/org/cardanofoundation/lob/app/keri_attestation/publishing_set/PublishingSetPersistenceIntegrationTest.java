@@ -92,8 +92,9 @@ class PublishingSetPersistenceIntegrationTest {
         ObjectProvider<AttestationConsumptionApi> consumption = mock(ObjectProvider.class);
         ObjectProvider<Clock> clock = mock(ObjectProvider.class);
         when(clock.getIfAvailable(any())).thenReturn(Clock.systemUTC());
+        ObjectProvider<SignerDetailsResolver> signerDetails = mock(ObjectProvider.class);
         return new PublishingSetService(List.of(fakeModule), setRepository, lockRepository, signatureRepository,
-                policyRepository, consumption, properties, clock, 14_000, "P7D", 1447);
+                policyRepository, consumption, signerDetails, properties, clock, 14_000, "P7D", 1447);
     }
 
     @Test
