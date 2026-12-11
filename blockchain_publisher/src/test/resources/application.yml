@@ -26,6 +26,8 @@ spring:
     cleanDisabled: false
     locations:
       - classpath:db/migration/postgresql/common
+      - classpath:db/migration/postgresql/publisher
+      - classpath:db/migration/postgresql/api
       - classpath:db/migration/postgresql/test
     driver-class-name: ${DB_DRIVER:org.postgresql.Driver}
 

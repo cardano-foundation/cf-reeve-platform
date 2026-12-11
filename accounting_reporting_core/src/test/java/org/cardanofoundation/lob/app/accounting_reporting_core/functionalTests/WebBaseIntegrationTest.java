@@ -78,7 +78,7 @@ abstract class WebBaseIntegrationTest {
 
         Flyway flyway = Flyway.configure()
                 .dataSource(postgresContainer.getJdbcUrl(), postgresContainer.getUsername(), postgresContainer.getPassword())
-                .locations("classpath:db/migration/postgresql/dev", "classpath:db/migration/postgresql/common")
+                .locations("classpath:db/migration/postgresql/api", "classpath:db/migration/postgresql/common")
                 .load();
         flyway.migrate();
     }
