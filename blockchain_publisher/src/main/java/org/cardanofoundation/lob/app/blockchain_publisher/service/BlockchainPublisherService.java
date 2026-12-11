@@ -26,6 +26,7 @@ import org.cardanofoundation.lob.app.blockchain_publisher.domain.entity.reports.
 import org.cardanofoundation.lob.app.blockchain_publisher.domain.entity.spending.SpendingEventEntity;
 import org.cardanofoundation.lob.app.blockchain_publisher.domain.entity.txs.L1SubmissionData;
 import org.cardanofoundation.lob.app.blockchain_publisher.domain.entity.txs.TransactionEntity;
+import org.cardanofoundation.lob.app.blockchain_publisher.domain.publish.PublishableEntity;
 import org.cardanofoundation.lob.app.blockchain_publisher.repository.AuthBeginEntityRepositoryGateway;
 import org.cardanofoundation.lob.app.blockchain_publisher.repository.DocumentEntityRepositoryGateway;
 import org.cardanofoundation.lob.app.blockchain_publisher.repository.ReportCoSignatureEntityRepositoryGateway;
@@ -37,8 +38,10 @@ import org.cardanofoundation.lob.app.blockchain_publisher.service.converter.Spen
 import org.cardanofoundation.lob.app.blockchain_publisher.service.converter.TransactionConverter;
 import org.cardanofoundation.lob.app.blockchain_publisher.service.event_publish.LedgerUpdatedEventPublisher;
 import org.cardanofoundation.lob.app.blockchain_publisher.service.publish.module.document.DocumentConverter;
+import org.cardanofoundation.lob.app.blockchain_publisher.service.publish.report.ReportLedgerStatusAggregator;
 import org.cardanofoundation.lob.app.funding.domain.events.SpendingEventsPublishCommand;
 import org.cardanofoundation.lob.app.reporting.dto.events.PublishReportEvent;
+import org.cardanofoundation.lob.app.reporting.dto.events.RetryReportBroadcastEvent;
 
 @Service("blockchain_publisher.blockchainPublisherService")
 @RequiredArgsConstructor
@@ -48,6 +51,7 @@ public class BlockchainPublisherService {
     private final TransactionEntityRepositoryGateway transactionEntityRepositoryGateway;
     private final ReportEntityRepositoryGateway reportEntityRepositoryGateway;
     private final ReportCoSignatureEntityRepositoryGateway reportCoSignatureEntityRepositoryGateway;
+    private final ReportLedgerStatusAggregator reportLedgerStatusAggregator;
     private final SpendingEventEntityRepositoryGateway spendingEventEntityRepositoryGateway;
     private final DocumentEntityRepositoryGateway documentEntityRepositoryGateway;
     private final AuthBeginEntityRepositoryGateway authBeginEntityRepositoryGateway;
@@ -84,6 +88,59 @@ public class BlockchainPublisherService {
         reportEntity.getAttestation().ifPresent(batch -> batch.coSignatures().forEach(coSigner ->
                 reportCoSignatureEntityRepositoryGateway.storeIfAbsent(ReportCoSignatureEntity.of(
                         reportEntity.getOrganisationId(), reportEntity.getId(), batch, coSigner))));
+    }
+
+    /**
+     * LOB-2526 Retry Broadcast: the report's transactions that ended in ERROR (the report itself and any co-signer)
+     * go back to STORED, so the dispatcher sends the same signed data again. Transactions that were sent or are
+     * on-chain are never touched, and the report itself isn't changed.
+     *
+     * @return how many transactions were reset
+     */
+    @Transactional
+    public int retryReportBroadcast(RetryReportBroadcastEvent event) {
+        String organisationId = event.getOrganisationId();
+        String reportId = event.getReportId();
+        int reset = 0;
+
+        Optional<ReportEntity> report = reportEntityRepositoryGateway.findReport(organisationId, reportId);
+        if (report.isPresent() && inError(report.get())) {
+            report.get().setL1SubmissionData(Optional.of(readyToResend(report.get().getL1SubmissionData())));
+            reportEntityRepositoryGateway.storeReport(report.get());
+            reset++;
+        }
+        for (ReportCoSignatureEntity coSignature : reportCoSignatureEntityRepositoryGateway.findByReport(organisationId, reportId)) {
+            if (inError(coSignature)) {
+                coSignature.setL1SubmissionData(Optional.of(readyToResend(coSignature.getL1SubmissionData())));
+                reportCoSignatureEntityRepositoryGateway.store(coSignature);
+                reset++;
+            }
+        }
+
+        log.info("Retry broadcast of report {} requested by {}: {} transaction(s) reset to STORED", reportId,
+                event.getRequestedBy(), reset);
+        if (reset > 0) {
+            reportLedgerStatusAggregator.notifyReports(organisationId, Set.of(reportId));
+        }
+
+        return reset;
+    }
+
+    private static boolean inError(PublishableEntity entity) {
+        return entity.getL1SubmissionData()
+                .flatMap(L1SubmissionData::getPublishStatus)
+                .filter(BlockchainPublishStatus.ERROR::equals)
+                .isPresent();
+    }
+
+    /** Keeps a known hash, so the dispatcher can check the chain before sending again. */
+    private static L1SubmissionData readyToResend(Optional<L1SubmissionData> previous) {
+        return L1SubmissionData.builder()
+                .transactionHash(previous.flatMap(L1SubmissionData::getTransactionHash).orElse(null))
+                .creationSlot(previous.flatMap(L1SubmissionData::getCreationSlot).orElse(null))
+                .publishStatus(BlockchainPublishStatus.STORED)
+                .publishRetry(0L)
+                .build();
     }
 
     public void handleTxStatusRequest(TransactionStatusRequestEvent event) {

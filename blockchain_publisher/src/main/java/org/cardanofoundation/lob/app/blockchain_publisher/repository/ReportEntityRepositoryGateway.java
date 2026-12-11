@@ -27,6 +27,11 @@ public class ReportEntityRepositoryGateway {
         return reportEntityRepository.findDispatchedReportsThatAreNotFinalizedYet(organisationId, notFinalisedButVisibleOnChain, limit);
     }
 
+    public Optional<ReportEntity> findReport(String organisationId, String reportId) {
+        return reportEntityRepository.findById(reportId)
+                .filter(report -> organisationId.equals(report.getOrganisationId()));
+    }
+
     @Transactional
     public void storeReport(ReportEntity reportEntity) {
         reportEntityRepository.save(reportEntity);

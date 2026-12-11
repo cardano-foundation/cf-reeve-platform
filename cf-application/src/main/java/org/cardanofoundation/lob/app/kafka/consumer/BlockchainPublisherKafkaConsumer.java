@@ -13,6 +13,7 @@ import org.cardanofoundation.lob.app.accounting_reporting_core.domain.event.ledg
 import org.cardanofoundation.lob.app.accounting_reporting_core.domain.event.ledger.TxRollbackEvent;
 import org.cardanofoundation.lob.app.funding.domain.events.SpendingEventsPublishCommand;
 import org.cardanofoundation.lob.app.reporting.dto.events.PublishReportEvent;
+import org.cardanofoundation.lob.app.reporting.dto.events.RetryReportBroadcastEvent;
 
 @Service
 @Slf4j
@@ -31,6 +32,12 @@ public class BlockchainPublisherKafkaConsumer {
     @KafkaListener(topics = "${lob.reporting.topics.publish-report-event}", groupId = "${lob.blockchain_publisher.consumer-group}")
     public void listen(PublishReportEvent message) {
         log.info("Received PublishReportEvent from Kafa: {}", message);
+        applicationEventPublisher.publishEvent(message);
+    }
+
+    @KafkaListener(topics = "${lob.reporting.topics.retry-report-broadcast-event}", groupId = "${lob.blockchain_publisher.consumer-group}")
+    public void listen(RetryReportBroadcastEvent message) {
+        log.info("Received RetryReportBroadcastEvent from Kafka: {}", message);
         applicationEventPublisher.publishEvent(message);
     }
 
