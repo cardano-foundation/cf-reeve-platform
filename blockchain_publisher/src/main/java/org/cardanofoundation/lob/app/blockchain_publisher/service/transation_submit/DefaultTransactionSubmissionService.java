@@ -45,6 +45,11 @@ public class DefaultTransactionSubmissionService implements TransactionSubmissio
         log.info("Submitting transaction with confirmation.., txId:{}", TransactionUtil.getTxHash(txData));
         String txHash = submitTransaction(txData);
 
+        return awaitConfirmation(txHash, receiverAddress);
+    }
+
+    @Override
+    public L1Submission awaitConfirmation(String txHash, String receiverAddress) throws ApiException {
         LocalDateTime start = LocalDateTime.now(clock);
         LocalDateTime future = start.plusSeconds(timeoutInSeconds);
 

@@ -1,5 +1,6 @@
 package org.cardanofoundation.lob.app.blockchain_publisher.service.publish;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -27,6 +28,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 
+import org.cardanofoundation.lob.app.blockchain_common.domain.OnChainTxDetails;
 import org.cardanofoundation.lob.app.blockchain_publisher.domain.core.BlockchainPublishStatus;
 import org.cardanofoundation.lob.app.blockchain_publisher.domain.core.L1Batch;
 import org.cardanofoundation.lob.app.blockchain_publisher.domain.core.L1Submission;
@@ -34,6 +36,7 @@ import org.cardanofoundation.lob.app.blockchain_publisher.domain.entity.txs.L1Su
 import org.cardanofoundation.lob.app.blockchain_publisher.domain.entity.txs.TransactionEntity;
 import org.cardanofoundation.lob.app.blockchain_publisher.service.dispatch.ImmediateDispatchingStrategy;
 import org.cardanofoundation.lob.app.blockchain_publisher.service.transation_submit.TransactionSubmissionService;
+import org.cardanofoundation.lob.app.blockchain_reader.BlockchainReaderPublicApiIF;
 import org.cardanofoundation.lob.app.organisation.OrganisationPublicApi;
 import org.cardanofoundation.lob.app.organisation.domain.entity.Organisation;
 
@@ -46,6 +49,9 @@ class CardanoDispatcherTest {
     private TransactionSubmissionService transactionSubmissionService;
     @Mock
     private L1SubmissionDataUpdater l1SubmissionDataUpdater;
+
+    @Mock
+    private BlockchainReaderPublicApiIF blockchainReaderPublicApi;
 
     @InjectMocks
     private CardanoDispatcher dispatcher;
@@ -176,6 +182,102 @@ class CardanoDispatcherTest {
         verify(l1SubmissionDataUpdater).applyFailure(any(), any());
         verify(module).store(tx);
         verify(module).notifyLedgerUpdate("org1", Set.of(tx));
+    }
+
+
+    // --- LOB-2526: modules that track submitted transactions (reports, co-signatures) ---------------------------
+
+    private L1Batch<TransactionEntity> trackedBatch(TransactionEntity tx) {
+        L1Batch<TransactionEntity> batch = new L1Batch<>("org1", Set.of(tx), Set.of(), 42L, new byte[]{1, 2, 3}, "receiver");
+        when(organisationPublicApi.listAll()).thenReturn(List.of(org()));
+        when(module.findReadyToDispatch("org1", DEFAULT_BATCH)).thenReturn(Set.of(tx));
+        when(module.dispatchingStrategy()).thenReturn(new ImmediateDispatchingStrategy<>());
+        when(module.groupForDispatch(Set.of(tx))).thenReturn(List.of(Set.of(tx)));
+        when(module.tracksSubmittedTransactions()).thenReturn(true);
+        return batch;
+    }
+
+    @Test
+    void tracked_confirmationFails_keepsTheAcceptedTxAsSubmitted() throws ApiException {
+        TransactionEntity tx = TransactionEntity.builder().id("tx1").build();
+        L1Batch<TransactionEntity> batch = trackedBatch(tx);
+        when(module.buildL1Transaction("org1", Set.of(tx))).thenReturn(Either.right(Optional.of(batch)));
+        when(transactionSubmissionService.submitTransaction(batch.serialisedTxData())).thenReturn("hash-1");
+        when(transactionSubmissionService.awaitConfirmation("hash-1", "receiver"))
+                .thenThrow(new IllegalStateException("node went down"));
+
+        dispatcher.dispatch(module);
+
+        L1SubmissionData data = tx.getL1SubmissionData().orElseThrow();
+        assertThat(data.getTransactionHash()).contains("hash-1");
+        assertThat(data.getCreationSlot()).contains(42L);
+        assertThat(data.getPublishStatus()).contains(BlockchainPublishStatus.SUBMITTED);
+        verify(l1SubmissionDataUpdater, never()).applyFailure(any(), any());
+    }
+
+    @Test
+    void tracked_confirmed_storesTheSlot() throws ApiException {
+        TransactionEntity tx = TransactionEntity.builder().id("tx1").build();
+        L1Batch<TransactionEntity> batch = trackedBatch(tx);
+        when(module.buildL1Transaction("org1", Set.of(tx))).thenReturn(Either.right(Optional.of(batch)));
+        when(transactionSubmissionService.submitTransaction(batch.serialisedTxData())).thenReturn("hash-1");
+        when(transactionSubmissionService.awaitConfirmation("hash-1", "receiver"))
+                .thenReturn(new L1Submission("hash-1", Optional.of(500L), true));
+
+        dispatcher.dispatch(module);
+
+        assertThat(tx.getL1SubmissionData().orElseThrow().getAbsoluteSlot()).contains(500L);
+        verify(transactionSubmissionService, never()).submitTransactionWithPossibleConfirmation(any(), any());
+    }
+
+    @Test
+    void tracked_rejectedAndNotOnChain_countsAsAFailure() {
+        TransactionEntity tx = TransactionEntity.builder().id("tx1").build();
+        L1Batch<TransactionEntity> batch = trackedBatch(tx);
+        when(module.buildL1Transaction("org1", Set.of(tx))).thenReturn(Either.right(Optional.of(batch)));
+        when(transactionSubmissionService.submitTransaction(batch.serialisedTxData()))
+                .thenThrow(new IllegalStateException("All inputs are spent"));
+        when(l1SubmissionDataUpdater.applyFailure(any(), any()))
+                .thenReturn(L1SubmissionData.builder().publishRetry(1L).publishStatus(BlockchainPublishStatus.STORED).build());
+
+        dispatcher.dispatch(module);
+
+        verify(l1SubmissionDataUpdater).applyFailure(any(), eq("All inputs are spent"));
+        assertThat(tx.getL1SubmissionData().orElseThrow().getTransactionHash()).isEmpty();
+    }
+
+    @Test
+    void tracked_rowWithAHashAlreadyOnChain_isNotSentAgain() {
+        TransactionEntity tx = TransactionEntity.builder().id("tx1").build();
+        tx.setL1SubmissionData(Optional.of(L1SubmissionData.builder()
+                .transactionHash("landed").creationSlot(7L).publishStatus(BlockchainPublishStatus.STORED).build()));
+        trackedBatch(tx);
+        when(blockchainReaderPublicApi.getTxDetails("landed")).thenReturn(Either.right(Optional.of(new OnChainTxDetails())));
+
+        dispatcher.dispatch(module);
+
+        assertThat(tx.getL1SubmissionData().orElseThrow().getPublishStatus()).contains(BlockchainPublishStatus.SUBMITTED);
+        assertThat(tx.getL1SubmissionData().orElseThrow().getTransactionHash()).contains("landed");
+        verify(module, never()).buildL1Transaction(anyString(), any());
+        verifyNoInteractions(transactionSubmissionService);
+        verify(module).notifyLedgerUpdate("org1", Set.of(tx));
+    }
+
+    @Test
+    void tracked_rowWithAHashNotOnChain_isSentAgain() throws ApiException {
+        TransactionEntity tx = TransactionEntity.builder().id("tx1").build();
+        tx.setL1SubmissionData(Optional.of(L1SubmissionData.builder()
+                .transactionHash("lost").creationSlot(7L).publishStatus(BlockchainPublishStatus.STORED).build()));
+        L1Batch<TransactionEntity> batch = trackedBatch(tx);
+        when(blockchainReaderPublicApi.getTxDetails("lost")).thenReturn(Either.right(Optional.empty()));
+        when(module.buildL1Transaction("org1", Set.of(tx))).thenReturn(Either.right(Optional.of(batch)));
+        when(transactionSubmissionService.submitTransaction(batch.serialisedTxData())).thenReturn("hash-2");
+        when(transactionSubmissionService.awaitConfirmation("hash-2", "receiver"))
+                .thenReturn(new L1Submission("hash-2", Optional.empty(), false));
+
+        dispatcher.dispatch(module);
+
+        assertThat(tx.getL1SubmissionData().orElseThrow().getTransactionHash()).contains("hash-2");
     }
 
 }

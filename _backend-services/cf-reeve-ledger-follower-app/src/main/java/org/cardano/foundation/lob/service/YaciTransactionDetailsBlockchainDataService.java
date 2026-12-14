@@ -49,6 +49,8 @@ public class YaciTransactionDetailsBlockchainDataService implements BlockchainDa
                                 .transactionHash(txn.getHash())
                                 .finalityScore(finalityScore)
                                 .blockHash(txBlock.getHash())
+                                .blockHeight(txn.getBlockHeight())
+                                .blockTime(txBlock.getBlockTime())
                                 .absoluteSlot(txn.getSlot())
                                 .network(network)
                                 .build();

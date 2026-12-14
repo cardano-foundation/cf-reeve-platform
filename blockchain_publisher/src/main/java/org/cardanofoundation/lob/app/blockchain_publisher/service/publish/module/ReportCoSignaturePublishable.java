@@ -1,8 +1,11 @@
 package org.cardanofoundation.lob.app.blockchain_publisher.service.publish.module;
 
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.Collection;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -13,11 +16,13 @@ import org.springframework.stereotype.Service;
 
 import io.vavr.control.Either;
 
+import org.cardanofoundation.lob.app.blockchain_common.domain.OnChainTxDetails;
 import org.cardanofoundation.lob.app.blockchain_publisher.domain.core.L1Batch;
 import org.cardanofoundation.lob.app.blockchain_publisher.domain.entity.reports.ReportCoSignatureEntity;
 import org.cardanofoundation.lob.app.blockchain_publisher.repository.ReportCoSignatureEntityRepositoryGateway;
 import org.cardanofoundation.lob.app.blockchain_publisher.service.publish.CardanoPublishable;
 import org.cardanofoundation.lob.app.blockchain_publisher.service.publish.module.report.API3L1TransactionCreator;
+import org.cardanofoundation.lob.app.blockchain_publisher.service.publish.report.ReportLedgerStatusAggregator;
 
 /**
  * Publishable module for the co-signer transactions of a multi-signature attested report (LOB-2461):
@@ -35,6 +40,7 @@ public class ReportCoSignaturePublishable implements CardanoPublishable<ReportCo
 
     private final ReportCoSignatureEntityRepositoryGateway repositoryGateway;
     private final API3L1TransactionCreator l1TransactionCreator;
+    private final ReportLedgerStatusAggregator reportLedgerStatusAggregator;
 
     @Override
     public String type() {
@@ -99,10 +105,33 @@ public class ReportCoSignaturePublishable implements CardanoPublishable<ReportCo
         repositoryGateway.unlock(entities);
     }
 
+    /** LOB-2526: keep the block the transaction landed in. */
+    @Override
+    public boolean recordsOnChainDetails() {
+        return true;
+    }
+
+    @Override
+    public void recordOnChainDetails(ReportCoSignatureEntity entity, OnChainTxDetails details) {
+        Optional.ofNullable(details.getBlockHeight()).ifPresent(entity::setBlockHeight);
+        Optional.ofNullable(details.getBlockTime())
+                .map(seconds -> LocalDateTime.ofEpochSecond(seconds, 0, ZoneOffset.UTC))
+                .ifPresent(entity::setBlockTime);
+    }
+
+    /** LOB-2526: keep the hash of an accepted transaction and never send a landed one twice. */
+    @Override
+    public boolean tracksSubmittedTransactions() {
+        return true;
+    }
+
     @Override
     public void notifyLedgerUpdate(String organisationId, Set<ReportCoSignatureEntity> entities) {
         entities.forEach(e -> log.info("Co-signature tx for report {} signer {}: {}", e.getReportId(), e.getAid(),
                 e.getL1SubmissionData().map(Object::toString).orElse("no submission data")));
+        // LOB-2526: a co-signer transaction changes the status of its report
+        reportLedgerStatusAggregator.notifyReports(organisationId,
+                entities.stream().map(ReportCoSignatureEntity::getReportId).collect(Collectors.toSet()));
     }
 
 }

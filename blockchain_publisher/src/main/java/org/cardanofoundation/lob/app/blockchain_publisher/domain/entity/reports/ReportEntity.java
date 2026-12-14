@@ -1,5 +1,6 @@
 package org.cardanofoundation.lob.app.blockchain_publisher.domain.entity.reports;
 
+import java.time.LocalDateTime;
 import java.util.Map;
 import java.util.Optional;
 
@@ -92,6 +93,16 @@ public class ReportEntity extends CommonDateOnlyEntity implements Persistable<St
             @AttributeOverride(name = "publishRetry", column = @Column(name = "l1_publish_retry"))
     })
     private L1SubmissionData l1SubmissionData;
+
+    /** Block the transaction landed in (LOB-2526), set by the watchdog once it is on-chain. */
+    @Column(name = "l1_block_height")
+    @Nullable
+    private Long blockHeight;
+
+    /** Time of that block, UTC (LOB-2526). */
+    @Column(name = "l1_block_time")
+    @Nullable
+    private LocalDateTime blockTime;
 
     public Optional<L1SubmissionData> getL1SubmissionData() {
         return Optional.ofNullable(l1SubmissionData);

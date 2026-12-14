@@ -340,6 +340,7 @@ lob:
     consumer-group: lob-consumer-reporting
     topics:
       publish-report-event: reporting.dto.events.PublishReportEvent
+      retry-report-broadcast-event: reporting.dto.events.RetryReportBroadcastEvent
   funding:
     enabled: ${LOB_FUNDING_ENABLED:true}
     ipfs:

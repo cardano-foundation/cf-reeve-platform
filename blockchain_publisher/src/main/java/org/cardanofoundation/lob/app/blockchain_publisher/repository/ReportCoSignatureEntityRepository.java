@@ -34,4 +34,7 @@ public interface ReportCoSignatureEntityRepository extends JpaRepository<ReportC
                                                               @Param("publishStatuses") Set<BlockchainPublishStatus> publishStatuses,
                                                               Limit limit);
 
+
+    /** Every co-signer transaction of one report (LOB-2526: status aggregation and Retry Broadcast). */
+    Set<ReportCoSignatureEntity> findByOrganisationIdAndReportId(String organisationId, String reportId);
 }

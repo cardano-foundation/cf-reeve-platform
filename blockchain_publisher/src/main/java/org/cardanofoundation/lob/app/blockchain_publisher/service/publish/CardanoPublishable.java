@@ -9,6 +9,7 @@ import org.springframework.http.ProblemDetail;
 
 import io.vavr.control.Either;
 
+import org.cardanofoundation.lob.app.blockchain_common.domain.OnChainTxDetails;
 import org.cardanofoundation.lob.app.blockchain_publisher.domain.core.L1Batch;
 import org.cardanofoundation.lob.app.blockchain_publisher.domain.publish.PublishableEntity;
 import org.cardanofoundation.lob.app.blockchain_publisher.service.dispatch.DispatchingStrategy;
@@ -58,6 +59,28 @@ public interface CardanoPublishable<E extends PublishableEntity> {
     void store(E entity);
 
     void storeAll(Set<E> entities);
+
+    /**
+     * Opt-in (LOB-2526): once the node accepts a transaction its hash is kept, even if waiting for the confirmation
+     * fails (the watchdog takes over), and a row that already has a hash is checked on-chain before it is sent again.
+     * Without it, an error during the confirmation wait counts as a failed send and the hash of a transaction that
+     * may have landed is lost. Off by default: types that don't opt in behave exactly as before.
+     */
+    default boolean tracksSubmittedTransactions() {
+        return false;
+    }
+
+    /**
+     * Opt-in (LOB-2526): called by the watchdog when the entity's transaction is on-chain, so the module can keep where
+     * it landed (block height and time). No-op by default.
+     */
+    default void recordOnChainDetails(E entity, OnChainTxDetails details) {
+        // types that don't keep block details ignore it
+    }
+
+    default boolean recordsOnChainDetails() {
+        return false;
+    }
 
     default boolean supportsLocking() {
         return false;

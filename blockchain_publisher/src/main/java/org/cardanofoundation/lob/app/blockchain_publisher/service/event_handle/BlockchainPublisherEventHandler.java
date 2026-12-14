@@ -16,6 +16,7 @@ import org.cardanofoundation.lob.app.blockchain_common.domain.events.DocumentPub
 import org.cardanofoundation.lob.app.blockchain_publisher.service.BlockchainPublisherService;
 import org.cardanofoundation.lob.app.funding.domain.events.SpendingEventsPublishCommand;
 import org.cardanofoundation.lob.app.reporting.dto.events.PublishReportEvent;
+import org.cardanofoundation.lob.app.reporting.dto.events.RetryReportBroadcastEvent;
 
 @Service
 @Slf4j
@@ -42,6 +43,14 @@ public class BlockchainPublisherEventHandler {
         log.info("Received ReportPublishEvent: {}", event);
 
         blockchainPublisherService.storeReportsForDispatchLater(event);
+    }
+
+    @EventListener
+    @Async
+    public void handleRetryReportBroadcast(RetryReportBroadcastEvent event) {
+        log.info("Received RetryReportBroadcastEvent: {}", event);
+
+        blockchainPublisherService.retryReportBroadcast(event);
     }
 
     @EventListener
