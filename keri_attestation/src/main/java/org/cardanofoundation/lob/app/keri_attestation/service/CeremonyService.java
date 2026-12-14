@@ -334,7 +334,7 @@ public class CeremonyService implements AttestationConsumptionApi {
     }
 
     /** {@link #failStep(String, int, CeremonyState, String, String)} for a credential failure that knows when
-     *  the credential stopped being valid (LOB-2531). */
+     *  the credential stopped being valid. */
     public void failStep(String ceremonyId, int expectedGeneration, CeremonyState expectedWaitingState,
             String errorTitle, String errorDetail, @Nullable LocalDateTime credentialInvalidSince) {
         Optional<KeriAttestationCeremonyEntity> found = ceremonyRepository.findByIdForUpdate(ceremonyId);

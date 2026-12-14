@@ -516,7 +516,7 @@ public class CredentialChainValidator {
         return reject(KeriAttestationProblems.CREDENTIAL_REJECTED, detail);
     }
 
-    /** LOB-2531: a failure with its own code, so the UI can show the specific reason. */
+    /** A failure with its own code, so the UI can show the specific reason. */
     private static <T> Either<ProblemDetail, T> reject(String title, String detail) {
         return Either.left(KeriAttestationProblems.credentialProblem(title, detail, null));
     }

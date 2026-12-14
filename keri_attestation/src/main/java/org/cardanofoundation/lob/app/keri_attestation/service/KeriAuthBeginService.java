@@ -166,7 +166,7 @@ public class KeriAuthBeginService {
             Either<ProblemDetail, CredentialChainValidator.ValidatedCredential> validated = chainValidator.validate(
                     fullCesr, link.getAid(), link.getCredentialSaid(), link.getCredentialSchemaSaid());
             if (validated.isLeft()) {
-                // LOB-2531: the validator's specific code (revoked, schema, issuer...) and revocation date.
+                // The validator's specific code (revoked, schema, issuer...) and revocation date.
                 ProblemDetail problem = validated.getLeft();
                 ceremonyService.failStep(ceremonyId, generation, CeremonyState.AUTH_BEGIN_SUBMITTED, problem.getTitle(),
                         problem.getDetail(), KeriAttestationProblems.credentialInvalidSince(problem));

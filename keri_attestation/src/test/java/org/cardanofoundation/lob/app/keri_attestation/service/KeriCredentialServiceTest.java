@@ -595,7 +595,7 @@ class KeriCredentialServiceTest {
         released.verify(correlator).markAndDelete(GRANT_NOTIF_ID);
     }
 
-    /** LOB-2531: the validator's specific code and revocation date reach the ceremony, not a generic rejection. */
+    /** The validator's specific code and revocation date reach the ceremony, not a generic rejection. */
     @Test
     void presentCredentialRevokedCredentialKeepsTheSpecificCodeAndTheRevocationDate() throws Exception {
         KeriAttestationCeremonyEntity ceremony = ceremony(null);

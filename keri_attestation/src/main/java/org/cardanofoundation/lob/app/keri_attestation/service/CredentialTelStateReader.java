@@ -44,7 +44,7 @@ public interface CredentialTelStateReader {
     TelStatus statusOf(String registryId, String credentialSaid);
 
     /**
-     * The state plus when the registry recorded it (LOB-2531: "revoked on [date]"). Readers that can't
+     * The state plus when the registry recorded it (so the UI can say "revoked on [date]"). Readers that can't
      * date the event return {@code null} for {@link TelState#since()}.
      */
     default TelState stateOf(String registryId, String credentialSaid) {

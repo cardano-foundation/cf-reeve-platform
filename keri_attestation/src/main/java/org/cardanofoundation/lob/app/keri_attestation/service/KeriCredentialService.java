@@ -418,7 +418,7 @@ public class KeriCredentialService {
         if (validated.isLeft()) {
             log.warn("credential chain validation rejected ({}): {}", validated.getLeft().getTitle(),
                     validated.getLeft().getDetail());
-            // LOB-2531: keep the validator's specific code (revoked, schema, issuer...) and revocation date.
+            // Keep the validator's specific code (revoked, schema, issuer...) and revocation date.
             return Either.left(failAndReleaseGrant(ceremonyId, generation, validated.getLeft(),
                     grant.notificationId()).getLeft());
         }
@@ -665,7 +665,7 @@ public class KeriCredentialService {
                 grantNotificationId);
     }
 
-    /** {@link #failAndReleaseGrant(String, int, String, String, String)} for a validator problem (LOB-2531). */
+    /** {@link #failAndReleaseGrant(String, int, String, String, String)} for a validator problem. */
     private Either<ProblemDetail, CeremonyView> failAndReleaseGrant(String ceremonyId, int generation,
             ProblemDetail problem, String grantNotificationId) {
         return releaseGrantAfter(failCredentialRequest(ceremonyId, generation, problem), ceremonyId,

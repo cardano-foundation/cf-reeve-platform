@@ -44,7 +44,7 @@ public class KeriaCredentialTelStateReader implements CredentialTelStateReader {
         return stateOf(registryId, credentialSaid).status();
     }
 
-    /** The registry's state for the credential, dated with the event's {@code dt} (LOB-2531). */
+    /** The registry's state for the credential, dated with the event's {@code dt}. */
     @Override
     public TelState stateOf(String registryId, String credentialSaid) {
         if (registryId == null || registryId.isBlank() || credentialSaid == null || credentialSaid.isBlank()) {

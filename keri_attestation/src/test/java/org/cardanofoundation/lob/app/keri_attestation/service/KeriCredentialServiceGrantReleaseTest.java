@@ -249,7 +249,7 @@ class KeriCredentialServiceGrantReleaseTest {
         inOrder.verify(mockCorrelator).markAndDelete(GRANT_NOTIF_ID);
     }
 
-    /** What the validator returns for an untrusted issuer (LOB-2531: its own code, no date). */
+    /** What the validator returns for an untrusted issuer (its own code, no date). */
     private static ProblemDetail untrustedIssuer() {
         return KeriAttestationProblems.credentialProblem(KeriAttestationProblems.CREDENTIAL_ISSUER_NOT_TRUSTED,
                 "untrusted issuer", null);

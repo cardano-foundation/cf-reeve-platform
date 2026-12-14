@@ -306,7 +306,7 @@ class CredentialChainValidatorTest {
         assertNull(KeriAttestationProblems.credentialInvalidSince(result.getLeft()));
     }
 
-    /** LOB-2531: the registry dates the revocation, so the UI can say "Credential revoked on [date]". */
+    /** The registry dates the revocation, so the UI can say "Credential revoked on [date]". */
     @Test
     void aRevocationDatedByTheRegistryCarriesItsDate() {
         String cesr = standaloneChain();

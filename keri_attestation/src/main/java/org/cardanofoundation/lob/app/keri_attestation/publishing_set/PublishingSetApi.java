@@ -45,7 +45,7 @@ public interface PublishingSetApi {
     /**
      * A co-signer refuses to sign (decision D7): the whole session ends, the records are unlocked, and the
      * signatures collected so far no longer count. {@code userName} is kept so the other signers see who
-     * rejected it (LOB-2531).
+     * rejected it.
      */
     Either<ProblemDetail, PreparedPublishingSet> reject(String organisationId, String setId, String userId,
             @Nullable String userName);
