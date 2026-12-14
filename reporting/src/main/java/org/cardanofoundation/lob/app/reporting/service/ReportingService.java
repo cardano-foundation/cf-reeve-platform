@@ -31,6 +31,7 @@ import io.vavr.control.Either;
 import org.cardanofoundation.lob.app.accounting_reporting_core.repository.AccountCodeTotal;
 import org.cardanofoundation.lob.app.accounting_reporting_core.repository.TransactionItemRepository;
 import org.cardanofoundation.lob.app.blockchain_common.domain.LedgerDispatchStatus;
+import org.cardanofoundation.lob.app.blockchain_common.domain.attestation.AttestationView;
 import org.cardanofoundation.lob.app.organisation.domain.entity.ChartOfAccount;
 import org.cardanofoundation.lob.app.reporting.dto.ReportDto;
 import org.cardanofoundation.lob.app.reporting.dto.ReportFieldDto;
@@ -54,6 +55,7 @@ import org.cardanofoundation.lob.app.reporting.model.enums.TermSide;
 import org.cardanofoundation.lob.app.reporting.repository.ReportTemplateRepository;
 import org.cardanofoundation.lob.app.reporting.repository.ReportingRepository;
 import org.cardanofoundation.lob.app.reporting.service.attestation.ReportAttestationPolicyGuard;
+import org.cardanofoundation.lob.app.reporting.service.attestation.ReportAttestationViewService;
 import org.cardanofoundation.lob.app.reporting.service.attestation.ReportPublishingLockGuard;
 import org.cardanofoundation.lob.app.reporting.util.Constants;
 import org.cardanofoundation.lob.app.reporting.util.Helper;
@@ -73,6 +75,7 @@ public class ReportingService {
     private final ApplicationEventPublisher applicationEventPublisher;
     private final ReportPublishingLockGuard reportPublishingLockGuard;
     private final ReportAttestationPolicyGuard reportAttestationPolicyGuard;
+    private final ReportAttestationViewService reportAttestationViewService;
 
     public ReportResponseDto create(ReportDto dto) {
         log.info("Creating report: {}", dto.getName());
@@ -561,7 +564,22 @@ public class ReportingService {
     @Transactional(readOnly = true)
     public Optional<ReportResponseDto> findByOrganisationIdAndId(String organisationId, String id) {
         return reportRepository.findByOrganisationIdAndId(organisationId, id)
-                .map(reportMapper::toResponseDto);
+                .map(report -> {
+                    ReportResponseDto dto = reportMapper.toResponseDto(report);
+                    dto.setAttestation(reportAttestationViewService.details(organisationId, report));
+                    return dto;
+                });
+    }
+
+    /** LOB-2534: each report with its attestation summary, looked up for the whole page at once. */
+    private List<ReportResponseDto> withAttestation(String organisationId, List<ReportEntity> reports) {
+        Map<String, AttestationView> attestations = reportAttestationViewService.summaries(organisationId, reports);
+
+        return reports.stream().map(report -> {
+            ReportResponseDto dto = reportMapper.toResponseDto(report);
+            dto.setAttestation(attestations.get(report.getId()));
+            return dto;
+        }).toList();
     }
 
     @Transactional(readOnly = true)
@@ -593,7 +611,7 @@ public class ReportingService {
         Page<ReportEntity> allFilteredReports = reportRepository.findAll(organisationId, null, years, intervalTypes, periods, ledgerStatus, reportTypes, reportTemplateIds, txHash, isReadyToPublish, ledgerDispatchApproved, pageable);
         ReportResponseStatisticView statistics = reportRepository.findStatistics(organisationId);
         return ReportListResponseDto.builder()
-                .reports(allFilteredReports.stream().map(reportMapper::toResponseDto).toList())
+                .reports(withAttestation(organisationId, allFilteredReports.getContent()))
                 .total(allFilteredReports.getTotalElements())
                 .totalPages(allFilteredReports.getTotalPages())
                 .page(pageable.getPageNumber())

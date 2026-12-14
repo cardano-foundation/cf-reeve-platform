@@ -9,6 +9,8 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
 
+import javax.annotation.Nullable;
+
 import lombok.RequiredArgsConstructor;
 
 import org.springframework.context.ApplicationEventPublisher;
@@ -86,6 +88,15 @@ public class CeremonyService implements AttestationConsumptionApi {
      */
     public Either<ProblemDetail, CeremonyView> create(String userId, String organisationId, String targetType,
             String targetId) {
+        return create(userId, null, organisationId, targetType, targetId);
+    }
+
+    /**
+     * @param userName the Reeve username of the caller, kept as the fallback signer name in attestation details
+     *                 (LOB-2534); null when unknown
+     */
+    public Either<ProblemDetail, CeremonyView> create(String userId, @Nullable String userName, String organisationId,
+            String targetType, String targetId) {
         // Unlocked read-then-write: two concurrent creates for the same user can both pass this check
         // before either inserts, so the limit can be exceeded by one. Accepted — a soft per-user cap is
         // not worth a row lock on every create.
@@ -131,6 +142,7 @@ public class CeremonyService implements AttestationConsumptionApi {
         KeriAttestationCeremonyEntity ceremony = new KeriAttestationCeremonyEntity();
         ceremony.setId(UUID.randomUUID().toString());
         ceremony.setUserId(userId);
+        ceremony.setUserName(userName);
         ceremony.setBindingVersion(bindingVersion);
         ceremony.setTargetType(targetType);
         ceremony.setTargetId(targetId);

@@ -14,6 +14,9 @@ public interface PublishingSetRecordLockRepository extends JpaRepository<Publish
 
     List<PublishingSetRecordLockEntity> findBySetId(String setId);
 
+    /** Every set a record was ever in, active or not (LOB-2534: attestation state of a record). */
+    List<PublishingSetRecordLockEntity> findByModuleAndRecordIdIn(String module, Collection<String> recordIds);
+
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("update keri_attestation.PublishingSetRecordLockEntity l set l.active = false where l.setId = :setId")
     int deactivateBySetId(@Param("setId") String setId);

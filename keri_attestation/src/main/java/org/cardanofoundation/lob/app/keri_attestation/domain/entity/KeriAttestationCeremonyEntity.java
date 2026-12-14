@@ -54,6 +54,10 @@ public class KeriAttestationCeremonyEntity implements Persistable<String> {
     @Column(name = "user_id", nullable = false)
     private String userId;
 
+    /** Reeve username of whoever started the ceremony: the fallback signer name (LOB-2534). */
+    @Column(name = "user_name")
+    private String userName;
+
     /** The identity link version this ceremony was created under; a relink invalidates it. */
     @Column(name = "binding_version", nullable = false)
     private int bindingVersion;

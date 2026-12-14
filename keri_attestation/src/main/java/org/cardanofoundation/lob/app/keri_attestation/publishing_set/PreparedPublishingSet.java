@@ -21,9 +21,9 @@ public record PreparedPublishingSet(String setId,
                                     List<Signature> signatures,
                                     String rejectedBy) {
 
-    /** One collected signature: the audit trail (who, which wallet identifier, when). */
+    /** One collected signature: the audit trail (who, which wallet identifier, when, and as whom - LOB-2534). */
     public record Signature(String userId, String aid, String payloadSaid, String kelSequence,
-                            LocalDateTime signedAt, boolean onChain) {
+                            LocalDateTime signedAt, boolean onChain, String signerName, String credentialType) {
     }
 
     public int signatureCount() {

@@ -43,6 +43,14 @@ public class PublishingSetSignatureEntity implements Persistable<String> {
     @Column(name = "aid", nullable = false)
     private String aid;
 
+    /** Who signed, as shown in the attestation details: the credential holder's name, or the Reeve username (LOB-2534). */
+    @Column(name = "signer_name")
+    private String signerName;
+
+    /** The signer's credential type at signing time, e.g. "Foundation Employee" (LOB-2534). */
+    @Column(name = "credential_type")
+    private String credentialType;
+
     @Column(name = "payload_said", nullable = false)
     private String payloadSaid;
 

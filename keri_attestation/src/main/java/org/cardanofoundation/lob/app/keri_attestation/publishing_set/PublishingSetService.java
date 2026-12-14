@@ -8,12 +8,17 @@ import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
+import java.util.Comparator;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 import javax.annotation.Nullable;
 
@@ -85,6 +90,7 @@ public class PublishingSetService implements PublishingSetApi {
     private final Duration setTtl;
     /** How long a partly signed set waits for its co-signers (replaces the single-signer TTL once the creator signed). */
     private final Duration pendingMaxAge;
+    private final ObjectProvider<SignerDetailsResolver> signerDetailsResolver;
     private final Clock clock;
     private final int maxBatchMetadataBytes;
     private final String metadataLabel;
@@ -95,6 +101,7 @@ public class PublishingSetService implements PublishingSetApi {
                                 PublishingSetSignatureRepository signatureRepository,
                                 PublishingSetPolicyRepository policyRepository,
                                 ObjectProvider<AttestationConsumptionApi> attestationConsumptionApi,
+                                ObjectProvider<SignerDetailsResolver> signerDetailsResolver,
                                 KeriAttestationProperties properties,
                                 // keri_attestation defines no Clock of its own; use the application's if any
                                 ObjectProvider<Clock> clock,
@@ -110,6 +117,7 @@ public class PublishingSetService implements PublishingSetApi {
         this.signatureRepository = signatureRepository;
         this.policyRepository = policyRepository;
         this.attestationConsumptionApi = attestationConsumptionApi;
+        this.signerDetailsResolver = signerDetailsResolver;
         this.setTtl = properties.freezeMaxAge();
         this.pendingMaxAge = Duration.parse(pendingMaxAge);
         this.clock = clock.getIfAvailable(Clock::systemUTC);
@@ -327,6 +335,37 @@ public class PublishingSetService implements PublishingSetApi {
                 .filter(set -> publishingModule.authorize(organisationId, setRecordIds(set), userId).isEmpty())
                 .map(this::toView)
                 .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Map<String, RecordSigning> latestSigning(String organisationId, String module, Collection<String> recordIds) {
+        if (recordIds.isEmpty()) {
+            return Map.of();
+        }
+        Map<String, List<String>> setIdsByRecord = lockRepository.findByModuleAndRecordIdIn(module, recordIds).stream()
+                .collect(Collectors.groupingBy(PublishingSetRecordLockEntity::getRecordId,
+                        Collectors.mapping(PublishingSetRecordLockEntity::getSetId, Collectors.toList())));
+        Map<String, PublishingSetEntity> sets = setRepository.findAllById(setIdsByRecord.values().stream()
+                        .flatMap(List::stream).collect(Collectors.toSet())).stream()
+                .filter(set -> set.getOrganisationId().equals(organisationId))
+                .filter(set -> set.getState() != PublishingSetState.RELEASED)
+                .collect(Collectors.toMap(PublishingSetEntity::getId, Function.identity()));
+        Map<String, List<PreparedPublishingSet.Signature>> signaturesBySet = signatureRepository
+                .findBySetIdInOrderBySignedAtAsc(sets.keySet()).stream()
+                .collect(Collectors.groupingBy(PublishingSetSignatureEntity::getSetId, LinkedHashMap::new,
+                        Collectors.mapping(sig -> toSignature(sig, sets.get(sig.getSetId())), Collectors.toList())));
+
+        Map<String, RecordSigning> result = new LinkedHashMap<>();
+        setIdsByRecord.forEach((recordId, setIds) -> setIds.stream()
+                .map(sets::get)
+                .filter(Objects::nonNull)
+                .max(Comparator.comparing(PublishingSetEntity::getSubmittedAt))
+                .ifPresent(set -> result.put(recordId, new RecordSigning(recordId, set.getId(), set.getState(),
+                        set.getExpiresAt(), set.getRequiredSignatures(),
+                        signaturesBySet.getOrDefault(set.getId(), List.of())))));
+
+        return result;
     }
 
     @Override
@@ -622,6 +661,12 @@ public class PublishingSetService implements PublishingSetApi {
         signature.setPayloadSaid(attestation.payloadSaid());
         signature.setKelSequence(attestation.kelSequence());
         signature.setSignedAt(LocalDateTime.now(clock));
+        SignerDetailsResolver resolver = signerDetailsResolver.getIfAvailable();
+        if (resolver != null) {
+            SignerDetailsResolver.SignerDetails details = resolver.resolve(userId, ceremonyId);
+            signature.setSignerName(details.name());
+            signature.setCredentialType(details.credentialType());
+        }
         try {
             // The unique keys (set, user) and (set, aid) are the cross-pod arbiter against counting twice.
             signatureRepository.saveAndFlush(signature);
@@ -746,11 +791,15 @@ public class PublishingSetService implements PublishingSetApi {
         return set.getBatches().stream().flatMap(b -> b.getRecordIds().stream()).sorted().toList();
     }
 
+    private static PreparedPublishingSet.Signature toSignature(PublishingSetSignatureEntity s, PublishingSetEntity set) {
+        return new PreparedPublishingSet.Signature(s.getUserId(), s.getAid(), s.getPayloadSaid(), s.getKelSequence(),
+                s.getSignedAt(), s.getCeremonyId().equals(set.getCeremonyId()), s.getSignerName(), s.getCredentialType());
+    }
+
     private PreparedPublishingSet toView(PublishingSetEntity set) {
         List<PreparedPublishingSet.Signature> signatures = signatureRepository.findBySetIdOrderBySignedAtAsc(set.getId())
                 .stream()
-                .map(s -> new PreparedPublishingSet.Signature(s.getUserId(), s.getAid(), s.getPayloadSaid(),
-                        s.getKelSequence(), s.getSignedAt(), s.getCeremonyId().equals(set.getCeremonyId())))
+                .map(s -> toSignature(s, set))
                 .toList();
 
         return new PreparedPublishingSet(set.getId(), set.getModule(), setRecordIds(set), set.getRecordCount(), set.getBatchCount(),

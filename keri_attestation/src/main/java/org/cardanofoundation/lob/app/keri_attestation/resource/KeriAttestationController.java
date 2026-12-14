@@ -130,7 +130,8 @@ public class KeriAttestationController {
             return OrgAccessDenied.response();
         }
         String userId = securityHelper.getCurrentUserId();
-        return Responses.respond(ceremonyService.create(userId, organisationId, request.getTargetType(), request.getTargetId()),
+        return Responses.respond(ceremonyService.create(userId, securityHelper.getCurrentUser(), organisationId,
+                request.getTargetType(), request.getTargetId()),
                 HttpStatus.CREATED);
     }
 

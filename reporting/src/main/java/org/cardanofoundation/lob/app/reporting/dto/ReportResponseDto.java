@@ -16,6 +16,7 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 import org.cardanofoundation.lob.app.blockchain_common.domain.LedgerDispatchStatus;
+import org.cardanofoundation.lob.app.blockchain_common.domain.attestation.AttestationView;
 import org.cardanofoundation.lob.app.reporting.model.enums.ReportTemplateType;
 
 @Data
@@ -107,4 +108,7 @@ public class ReportResponseDto {
     private LocalDateTime updatedAt;
 
     private Optional<ProblemDetail> error;
+
+    @Schema(description = "vLEI attestation: state and signature counts in lists; on a single report also the organisation's LEI and every signer with their transaction and block (LOB-2534)")
+    private AttestationView attestation;
 }
