@@ -2,6 +2,8 @@ package org.cardanofoundation.lob.app.blockchain_common.domain;
 
 import java.time.LocalDateTime;
 
+import javax.annotation.Nullable;
+
 import lombok.AllArgsConstructor;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
@@ -24,11 +26,15 @@ public class AttestationTransaction {
     /** The signer's wallet identifier (AID) whose attestation this transaction carries. */
     private String signerAid;
 
+    /** Null until the transaction is submitted. */
+    @Nullable
     private String txHash;
 
+    @Nullable
     private Long blockHeight;
 
     /** Block time, UTC. */
+    @Nullable
     private LocalDateTime blockTime;
 
     private LedgerDispatchStatus status;

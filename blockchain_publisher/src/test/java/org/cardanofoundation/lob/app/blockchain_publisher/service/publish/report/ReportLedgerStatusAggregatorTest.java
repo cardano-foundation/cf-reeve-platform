@@ -138,15 +138,13 @@ class ReportLedgerStatusAggregatorTest {
         Set<org.cardanofoundation.lob.app.blockchain_common.domain.AttestationTransaction> transactions =
                 aggregator.statusOf(ORG, REPORT).orElseThrow().getTransactions();
 
-        assertThat(transactions).hasSize(2);
-        assertThat(transactions).anySatisfy(tx -> {
+        assertThat(transactions).hasSize(2).anySatisfy(tx -> {
             assertThat(tx.getSignerAid()).isEqualTo("Ecreator");
             assertThat(tx.getTxHash()).isEqualTo("report-tx");
             assertThat(tx.getBlockHeight()).isEqualTo(44388L);
             assertThat(tx.getBlockTime()).isEqualTo(blockTime);
             assertThat(tx.getStatus()).isEqualTo(LedgerDispatchStatus.FINALIZED);
-        });
-        assertThat(transactions).anySatisfy(tx -> {
+        }).anySatisfy(tx -> {
             assertThat(tx.getSignerAid()).isEqualTo("Ec1");
             assertThat(tx.getTxHash()).isEqualTo("c1-tx");
             assertThat(tx.getBlockHeight()).isNull();
