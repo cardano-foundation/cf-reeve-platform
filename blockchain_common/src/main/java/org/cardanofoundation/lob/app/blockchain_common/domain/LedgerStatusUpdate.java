@@ -2,6 +2,8 @@ package org.cardanofoundation.lob.app.blockchain_common.domain;
 
 import java.util.Set;
 
+import javax.annotation.Nullable;
+
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -22,6 +24,8 @@ public class LedgerStatusUpdate {
 
     private LedgerDispatchStatus status;
 
+    /** Why the dispatch failed; null when it did not fail. */
+    @Nullable
     private String ledgerDispatchStatusErrorReason;
 
     private Set<BlockchainReceipt> blockchainReceipts = Set.of();
@@ -32,7 +36,7 @@ public class LedgerStatusUpdate {
      */
     private Set<AttestationTransaction> transactions = Set.of();
 
-    public LedgerStatusUpdate(String id, LedgerDispatchStatus status, String ledgerDispatchStatusErrorReason,
+    public LedgerStatusUpdate(String id, LedgerDispatchStatus status, @Nullable String ledgerDispatchStatusErrorReason,
                               Set<BlockchainReceipt> blockchainReceipts) {
         this.id = id;
         this.status = status;

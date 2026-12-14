@@ -234,8 +234,8 @@ class KeriAuthBeginServiceTest {
         Either<ProblemDetail, CeremonyView> result = service.submitAuthBegin(CEREMONY_ID, ORGANISATION_ID, USER_ID, false, false);
 
         assertTrue(result.isRight());
-        verify(ceremonyService).failStep(eq(CEREMONY_ID), eq(GENERATION), eq(CeremonyState.AUTH_BEGIN_SUBMITTED),
-                eq(KeriAttestationProblems.CREDENTIAL_REVOKED), eq("revoked"), eq(revokedAt));
+        verify(ceremonyService).failStep(CEREMONY_ID, GENERATION, CeremonyState.AUTH_BEGIN_SUBMITTED,
+                KeriAttestationProblems.CREDENTIAL_REVOKED, "revoked", revokedAt);
         verifyNoInteractions(eventPublisher);
     }
 

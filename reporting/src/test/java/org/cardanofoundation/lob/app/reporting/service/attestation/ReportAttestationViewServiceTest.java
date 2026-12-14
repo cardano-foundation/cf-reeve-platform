@@ -145,7 +145,7 @@ class ReportAttestationViewServiceTest {
         assertThat(summaries.get("r1").state()).isEqualTo(AttestationState.ATTESTED);
         assertThat(summaries.get("r1").organisationName()).isEqualTo("Cardano Foundation");
         assertThat(summaries.get("r2").state()).isEqualTo(AttestationState.UNATTESTED);
-        verify(api).latestSigning(eq(ORG), eq("REPORT"), eq(List.of("r1", "r2")));
+        verify(api).latestSigning(ORG, "REPORT", List.of("r1", "r2"));
     }
 
 }
