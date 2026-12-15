@@ -128,13 +128,13 @@ services:
       keycloak:
         condition: service_healthy
     environment:
-      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI: ${OAUTH2_ISSUER_URI:-http://localhost:8080/realms/reeve-master}
-      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: ${OAUTH2_JWK_SET_URI:-http://keycloak:8080/realms/reeve-master/protocol/openid-connect/certs}
-      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWS_ALGORITHMS: ${OAUTH2_JWS_ALGORITHMS:-RS256}
-      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_AUDIENCES: ${OAUTH2_AUDIENCE:-reeve-api}
-      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_AUTHORITIES_CLAIM_NAME: ${OAUTH2_AUTHORITIES_CLAIM_NAME:-roles}
-      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_AUTHORITY_PREFIX: ${OAUTH2_AUTHORITY_PREFIX:-ROLE_}
-      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_PRINCIPAL_CLAIM_NAME: ${OAUTH2_PRINCIPAL_CLAIM_NAME:-preferred_username}
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI: ${SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI:-http://localhost:8080/realms/reeve-master}
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: ${SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI:-http://keycloak:8080/realms/reeve-master/protocol/openid-connect/certs}
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWS_ALGORITHMS: ${SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWS_ALGORITHMS:-RS256}
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_AUDIENCES: ${SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_AUDIENCES:-reeve-api}
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_AUTHORITIES_CLAIM_NAME: ${SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_AUTHORITIES_CLAIM_NAME:-roles}
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_AUTHORITY_PREFIX: ${SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_AUTHORITY_PREFIX:-ROLE_}
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_PRINCIPAL_CLAIM_NAME: ${SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_PRINCIPAL_CLAIM_NAME:-preferred_username}
       SPRINGDOC_API_DOCS_ENABLED: true
       SPRINGDOC_SWAGGER_UI_ENABLED: true
       SPRINGDOC_SWAGGER_UI_PATH: /swagger-ui.html
@@ -144,21 +144,21 @@ services:
       SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-dev--yaci-dev-kit}
       LOB_CARDANO_NETWORK: ${LOB_CARDANO_NETWORK:-DEV}
       DB_URL: ${DB_URL:-jdbc:postgresql://postgres-reeve:5432/postgres}
-      lob_owner_account_mnemonic: ${LOB_OWNER_ACCOUNT_MNEMONIC:-test test test test test test test test test test test test test test test test test test test test test test test sauce}
+      LOB_OWNER_ACCOUNT_MNEMONIC: ${LOB_OWNER_ACCOUNT_MNEMONIC:-test test test test test test test test test test test test test test test test test test test test test test test sauce}
       # --- union of api + publisher module flags (both features enabled) ---
       LOB_ACCOUNTING_REPORTING_CORE_ENABLED: true
       LOB_ORGANISATION_ENABLED: true
       # This service runs BOTH modules, so it needs both halves of the RSA key pair.
       # See certs/netsuiteConfiguration.md.
-      LOB_CONFIG_ENCRYPTION_PUBLIC_KEY: ${LOB_CONFIG_ENCRYPTION_PUBLIC_KEY:?Generate the encryption key pair - see certs/netsuiteConfiguration.md}
-      LOB_CONFIG_ENCRYPTION_PRIVATE_KEY: ${LOB_CONFIG_ENCRYPTION_PRIVATE_KEY:?Generate the encryption key pair - see certs/netsuiteConfiguration.md}
+      LOB_SECURITY_CONFIG_ENCRYPTION_PUBLIC_KEY: ${LOB_SECURITY_CONFIG_ENCRYPTION_PUBLIC_KEY:?Generate the encryption key pair - see certs/netsuiteConfiguration.md}
+      LOB_SECURITY_CONFIG_ENCRYPTION_PRIVATE_KEY: ${LOB_SECURITY_CONFIG_ENCRYPTION_PRIVATE_KEY:?Generate the encryption key pair - see certs/netsuiteConfiguration.md}
       LOB_REPORTING_ENABLED: true
       LOB_FUNDING_ENABLED: true
       LOB_BLOCKCHAIN_READER_ENABLED: true
       LOB_BLOCKCHAIN_PUBLISHER_ENABLED: true
       LOB_NETSUITE_ENABLED: true
       LOB_CSV_ENABLED: true
-      LOB_INDEXER_ENABLED: ${LOB_INDEXER_ENABLE:-true}
+      LOB_INDEXER_ENABLED: ${LOB_INDEXER_ENABLED:-true}
       LOB_INDEXER_URL: ${LOB_INDEXER_URL:-http://reeve-verifier-backend:9000}
       LOB_BLOCKCHAIN_PUBLISHER_ROLLBACK_ENABLED: ${LOB_BLOCKCHAIN_PUBLISHER_ROLLBACK_ENABLED:-false}
       # --- single JVM -> single port (frontend expects API at 9000) ---
@@ -180,8 +180,8 @@ services:
       LOB_BLOCKCHAIN_PUBLISHER_IPFS_BLOCKFROST_ENABLED: ${LOB_BLOCKCHAIN_PUBLISHER_IPFS_BLOCKFROST_ENABLED:-false}
       LOB_BLOCKCHAIN_PUBLISHER_IPFS_BLOCKFROST_PROJECT_ID: ${LOB_BLOCKCHAIN_PUBLISHER_IPFS_BLOCKFROST_PROJECT_ID:-DUMMY_KEY}
       # --- security / web ---
-      SERVER_FORWARDHEADERSSTRATEGY: framework
-      OAUTH2_REDIRECT_URL: ${API_URL:-http://localhost:9000}/swagger-ui/oauth2-redirect.html
+      SERVER_FORWARD_HEADERS_STRATEGY: framework
+      SPRINGDOC_SWAGGER_UI_OAUTH2_REDIRECT_URL: ${API_URL:-http://localhost:9000}/swagger-ui/oauth2-redirect.html
     working_dir: /app
     entrypoint: ${ENTRYPOINT:-java -jar /app.jar}
     healthcheck:
@@ -224,6 +224,9 @@ services:
         max-size: "200k"
         max-file: "100"
 
+  # Pinned published image: it may predate the env-var rename (docs/env-var-migration.md).
+  # Keep only names both old and new images read here; switch to the new follower names
+  # (DB_USER, CARDANO_CLIENT_LIB_BACKEND_TYPE, ...) once an image built from this version is published.
   follower-app:
     restart: unless-stopped
     image: pro.registry.gitlab.metadata.dev.cf-deployments.org/base-infrastructure/docker-registry/cf-reeve-follower-app:1.6.0-rc1

@@ -8,7 +8,7 @@ been removed from the compose files.
 Two things still belong to the operator rather than the tenant:
 
 - `LOB_NETSUITE_CLIENT_RECORDSPERCALL` and `LOB_NETSUITE_CLIENT_TIMEOUT_SECONDS` — request tuning.
-- `LOB_CONFIG_ENCRYPTION_PUBLIC_KEY` / `LOB_CONFIG_ENCRYPTION_PRIVATE_KEY` — see below. **Required.**
+- `LOB_SECURITY_CONFIG_ENCRYPTION_PUBLIC_KEY` / `LOB_SECURITY_CONFIG_ENCRYPTION_PRIVATE_KEY` — see below. **Required.**
 
 ## Encryption keys
 
@@ -25,10 +25,10 @@ Generate the pair once per environment:
 ```bash
 openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:4096 -out config-encryption.pem
 
-# value for LOB_CONFIG_ENCRYPTION_PRIVATE_KEY (publisher only), must be PKCS#8:
+# value for LOB_SECURITY_CONFIG_ENCRYPTION_PRIVATE_KEY (publisher only), must be PKCS#8:
 openssl pkcs8 -topk8 -nocrypt -in config-encryption.pem -outform DER | openssl base64 -A
 
-# value for LOB_CONFIG_ENCRYPTION_PUBLIC_KEY (api only):
+# value for LOB_SECURITY_CONFIG_ENCRYPTION_PUBLIC_KEY (api only):
 openssl pkey -in config-encryption.pem -pubout -outform DER | openssl base64 -A
 ```
 

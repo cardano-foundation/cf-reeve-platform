@@ -24,7 +24,7 @@ import org.cardanofoundation.lob.app.support.crypto.SecretEncryptor;
  * <p>
  * The bean is created unconditionally when the module is enabled; fail-fast on a missing or
  * invalid key lives in the {@link RsaOaepHybridEncryptor} constructor, so the startup error names
- * {@code LOB_CONFIG_ENCRYPTION_PUBLIC_KEY} instead of Spring's generic missing-bean message.
+ * {@code LOB_SECURITY_CONFIG_ENCRYPTION_PUBLIC_KEY} instead of Spring's generic missing-bean message.
  * <p>
  * The {@link SecretCipherConfig} import keeps the key-pair canary registered: that config provides
  * no bean anything injects, so only this import (and its twin on {@code NetsuiteCryptoConfig})

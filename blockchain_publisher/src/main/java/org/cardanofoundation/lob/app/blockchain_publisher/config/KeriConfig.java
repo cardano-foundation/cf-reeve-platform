@@ -38,7 +38,7 @@ public class KeriConfig {
     @Bean
     public SignifyClient signifyClient(@Value("${lob.blockchain-publisher.keri.url}") String url,
         @Value("${lob.blockchain-publisher.keri.identifier.bran}") String bran,
-        @Value("${lob.blockchain-publisher.keri.booturl}") String bootUrl) throws Exception {
+        @Value("${lob.blockchain-publisher.keri.boot-url}") String bootUrl) throws Exception {
     SignifyClient client = new SignifyClient(url, bran, Tier.LOW, bootUrl, null);
     try {
         client.connect();

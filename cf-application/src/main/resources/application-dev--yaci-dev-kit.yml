@@ -6,7 +6,7 @@ spring:
   env:
     active: dev--yaci-dev-kit
   flyway:
-    cleanDisabled: ${FLYWAY_CLEAN_DISABLED:false}
+    cleanDisabled: ${SPRING_FLYWAY_CLEAN_DISABLED:false}
     locations:
       - classpath:db/migration/{vendor}/common
       - classpath:db/migration/{vendor}/prod
@@ -46,5 +46,3 @@ store:
     alonzo-genesis-file: classpath:/devel/config/devkit/alonzo-genesis.json
     conway-genesis-file: classpath:/devel/config/devkit/conway-genesis.json
 
-  sync-start-blockhash:
-  sync-start-slot: 0

@@ -5,9 +5,9 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 /**
  * Spring-bound configuration for the secret cipher key material. Bound once per context via
  * {@code @EnableConfigurationProperties} on the module crypto configs; the values arrive through
- * the usual property sources (application.yml maps {@code LOB_CONFIG_ENCRYPTION_PUBLIC_KEY} /
- * {@code LOB_CONFIG_ENCRYPTION_PRIVATE_KEY} onto these keys, and Spring's relaxed binding accepts
- * the canonical env forms as well).
+ * the usual property sources (env {@code LOB_SECURITY_CONFIG_ENCRYPTION_PUBLIC_KEY} /
+ * {@code LOB_SECURITY_CONFIG_ENCRYPTION_PRIVATE_KEY}, the canonical forms of these keys, which
+ * application.yml also maps explicitly).
  * <p>
  * Values are Base64 of DER: public = X.509 SubjectPublicKeyInfo, private = PKCS#8. Validation
  * does NOT happen here — the cipher constructors own it, so a missing or malformed key fails only
