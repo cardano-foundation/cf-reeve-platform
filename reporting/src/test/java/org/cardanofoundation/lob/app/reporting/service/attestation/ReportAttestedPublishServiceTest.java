@@ -70,6 +70,7 @@ class ReportAttestedPublishServiceTest {
         when(apiProvider.getIfAvailable()).thenReturn(publishingSetApi);
         KeycloakSecurityHelper securityHelper = mock(KeycloakSecurityHelper.class);
         when(securityHelper.getCurrentUserId()).thenReturn(USER);
+        when(securityHelper.getCurrentUser()).thenReturn("Carla Cosigner");
         ReportMapper mapper = mock(ReportMapper.class);
         when(mapper.toResponseDto(any())).thenReturn(ReportResponseDto.builder().build());
         AuthenticationUserService users = mock(AuthenticationUserService.class);
@@ -84,7 +85,7 @@ class ReportAttestedPublishServiceTest {
         // default: the set is still waiting for its signature (not yet published server-side)
         when(publishingSetApi.get(anyString(), anyString())).thenReturn(Either.right(new PreparedPublishingSet(
                 "set-1", "REPORT", List.of("report-1"), 1, 1, "Eroot", PublishingSetState.PREPARED, java.time.LocalDateTime.now().plusHours(1),
-                "user-1", 1, List.of(), null)));
+                "user-1", 1, List.of(), null, null)));
 
         report = new ReportEntity();
         report.setId("report-1");
@@ -99,6 +100,15 @@ class ReportAttestedPublishServiceTest {
         report.setFields(new java.util.ArrayList<>());
         when(reportRepository.findByOrganisationIdAndIdForUpdate(ORG, "report-1")).thenReturn(Optional.of(report));
         when(reportRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+    }
+
+    @Test
+    void reject_passesTheRejectersNameSoOtherSignersSeeWhoRejected() {
+        PreparedPublishingSet released = new PreparedPublishingSet("set-1", "REPORT", List.of("report-1"), 1, 1, "Eroot",
+                PublishingSetState.RELEASED, java.time.LocalDateTime.now(), "user-1", 2, List.of(), USER, "Carla Cosigner");
+        when(publishingSetApi.reject(ORG, "set-1", USER, "Carla Cosigner")).thenReturn(Either.right(released));
+
+        assertThat(service.reject(ORG, "set-1").get().rejectedByName()).isEqualTo("Carla Cosigner");
     }
 
     @Test
@@ -269,7 +279,7 @@ class ReportAttestedPublishServiceTest {
         when(reportRepository.findByOrganisationIdAndId(ORG, "report-1")).thenReturn(Optional.of(report));
         when(publishingSetApi.get(ORG, "set-1")).thenReturn(Either.right(new PreparedPublishingSet(
                 "set-1", "REPORT", List.of("report-1"), 1, 1, "Eroot", PublishingSetState.SIGNED, java.time.LocalDateTime.now(),
-                "user-1", 1, List.of(), null)));
+                "user-1", 1, List.of(), null, null)));
 
         Either<ProblemDetail, ReportResponseDto> result = service.publish(ORG, "report-1", "set-1", "cer-1");
 

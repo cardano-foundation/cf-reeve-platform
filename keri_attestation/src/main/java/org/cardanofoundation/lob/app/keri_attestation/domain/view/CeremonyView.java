@@ -1,5 +1,7 @@
 package org.cardanofoundation.lob.app.keri_attestation.domain.view;
 
+import java.time.LocalDateTime;
+
 import org.cardanofoundation.lob.app.keri_attestation.domain.core.CeremonyState;
 
 /**
@@ -8,7 +10,7 @@ import org.cardanofoundation.lob.app.keri_attestation.domain.core.CeremonyState;
  * everything else comes straight off the {@code KeriAttestationCeremonyEntity} row.
  */
 public record CeremonyView(String id, CeremonyState state, RequiredSteps requiredSteps,
-                            String errorTitle, String errorDetail,
+                            String errorTitle, String errorDetail, LocalDateTime credentialInvalidSince,
                             String metadataDigest, String kelSequence, String kelEventSaid,
                             String authBeginTxHash) {
 }

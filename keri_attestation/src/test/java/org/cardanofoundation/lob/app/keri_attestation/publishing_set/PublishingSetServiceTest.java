@@ -741,10 +741,11 @@ class PublishingSetServiceTest {
         anchored("cer-1", prepared, USER, "Ecreator", "7");
         service.publishOnAnchor("cer-1", prepared.setId(), USER);
 
-        PreparedPublishingSet rejected = service.reject(ORG, prepared.setId(), COSIGNER).get();
+        PreparedPublishingSet rejected = service.reject(ORG, prepared.setId(), COSIGNER, "Carla Cosigner").get();
 
         assertThat(rejected.state()).isEqualTo(PublishingSetState.RELEASED);
         assertThat(rejected.rejectedBy()).isEqualTo(COSIGNER);
+        assertThat(rejected.rejectedByName()).isEqualTo("Carla Cosigner");
         assertThat(service.isLocked("REPORT", "r1")).isFalse();
         assertThat(service.pendingSignatures(ORG, "REPORT", "user-3")).isEmpty();
         assertThat(publishedBatches).isEmpty();
@@ -754,7 +755,7 @@ class PublishingSetServiceTest {
     void reject_byTheCreator_isRefused_theyCancelInstead() {
         PreparedPublishingSet prepared = prepareWithTwoSignatures();
 
-        assertThat(service.reject(ORG, prepared.setId(), USER).getLeft().getTitle())
+        assertThat(service.reject(ORG, prepared.setId(), USER, "Creator").getLeft().getTitle())
                 .isEqualTo(PublishingSetProblems.PUBLISHING_SET_INVALID_STATE);
     }
 
