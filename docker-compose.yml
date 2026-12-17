@@ -454,6 +454,7 @@ services:
         max-file: "100"
 
   autoheal:
+    profiles: [autoheal]
     image: willfarrell/autoheal:1.2.0
     restart: always
     environment:
