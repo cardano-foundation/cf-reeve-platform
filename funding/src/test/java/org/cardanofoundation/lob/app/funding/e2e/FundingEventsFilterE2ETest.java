@@ -75,7 +75,7 @@ class FundingEventsFilterE2ETest {
         registry.add("spring.datasource.url", postgres::getJdbcUrl);
         registry.add("spring.datasource.username", postgres::getUsername);
         registry.add("spring.datasource.password", postgres::getPassword);
-        registry.add("spring.flyway.locations", () -> "classpath:db/migration/postgresql/common");
+        registry.add("spring.flyway.locations", () -> "classpath:db/migration/postgresql/common,classpath:db/migration/postgresql/api");
         registry.add("spring.jpa.hibernate.ddl-auto", () -> "none");
     }
 

@@ -86,9 +86,10 @@ services:
       SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_PRINCIPAL_CLAIM_NAME: ${OAUTH2_PRINCIPAL_CLAIM_NAME:-preferred_username}
       # Only used for dev and mocking netsuit
       LOB_MOCK_RESULT_PATH: cf-application/src/main/resources/db/migration/postgresql/cf-reeve-db-migrations/NetSuiteIngestionMock.json
-      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-dev--yaci-dev-kit}
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-dev--yaci-dev-kit,db-publisher}
       LOB_CARDANO_NETWORK: ${LOB_CARDANO_NETWORK:-DEV}
-      DB_URL: ${DB_URL:-jdbc:postgresql://postgres-reeve:5432/postgres}
+      DB_URL: ${PUBLISHER_DB_URL:-jdbc:postgresql://postgres-reeve:5432/postgres?currentSchema=reeve_publisher}
+      DB_SCHEMA: ${PUBLISHER_DB_SCHEMA:-reeve_publisher}
       lob_owner_account_mnemonic: ${LOB_OWNER_ACCOUNT_MNEMONIC:-test test test test test test test test test test test test test test test test test test test test test test test sauce}
       LOB_ACCOUNTING_REPORTING_CORE_ENABLED: false
       LOB_REPORTING_ENABLED: false
@@ -166,8 +167,9 @@ services:
       # Only used for dev and mocking netsuit
       LOB_CORS_ALLOWED_ORIGINS: ${LOB_CORS_ALLOWED_ORIGINS:-http://localhost:3000}
       LOB_MOCK_RESULT_PATH: cf-application/src/main/resources/db/migration/postgresql/cf-reeve-db-migrations/NetSuiteIngestionMock.json
-      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-dev--yaci-dev-kit}
-      DB_URL: ${DB_URL:-jdbc:postgresql://postgres-reeve:5432/postgres}
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-dev--yaci-dev-kit,db-api}
+      DB_URL: ${API_DB_URL:-jdbc:postgresql://postgres-reeve:5432/postgres?currentSchema=reeve_api}
+      DB_SCHEMA: ${API_DB_SCHEMA:-reeve_api}
       LOB_KEYCLOAK_ADMIN_URL: ${LOB_KEYCLOAK_ADMIN_URL:-http://keycloak:8080}
       LOB_KEYCLOAK_ADMIN_CLIENT_SECRET: ${LOB_KEYCLOAK_ADMIN_CLIENT_SECRET:-reeve-backend-dev-secret}
       lob_owner_account_mnemonic: ${LOB_OWNER_ACCOUNT_MNEMONIC:-test test test test test test test test test test test test test test test test test test test test test test test sauce}

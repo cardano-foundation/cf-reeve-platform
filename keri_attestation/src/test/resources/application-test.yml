@@ -4,7 +4,7 @@ spring:
       ddl-auto: none
   flyway:
     enabled: true
-    locations: classpath:db/migration/postgresql/common
+    locations: classpath:db/migration/postgresql/common,classpath:db/migration/postgresql/api
 
 lob:
   keri-attestation:
