@@ -9,6 +9,8 @@ spring:
     cleanDisabled: ${FLYWAY_CLEAN_DISABLED:false}
     locations:
       - classpath:db/migration/{vendor}/common
+      - classpath:db/migration/{vendor}/api
+      - classpath:db/migration/{vendor}/publisher
       - classpath:db/migration/{vendor}/prod
       - classpath:db/migration/{vendor}/dev
       - classpath:db/migration/{vendor}/cf-reeve-db-migrations/common
