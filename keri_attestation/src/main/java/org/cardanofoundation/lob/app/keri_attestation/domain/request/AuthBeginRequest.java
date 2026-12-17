@@ -20,9 +20,10 @@ import io.swagger.v3.oas.annotations.media.Schema;
 public class AuthBeginRequest {
 
     @Schema(description = "Assert AUTH_BEGIN is already published on-chain and accept it WITHOUT on-chain "
-            + "verification (trusts the caller — see server-side policy TODO)")
+            + "verification (trusts the caller — see server-side policy TODO)", example = "false")
     private boolean assumePublished;
 
-    @Schema(description = "Retry the step currently being waited on, after its cooldown has elapsed")
+    @Schema(description = "Retry the step currently being waited on, after its cooldown has elapsed",
+            example = "false")
     private boolean retry;
 }

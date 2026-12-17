@@ -20,10 +20,12 @@ import io.swagger.v3.oas.annotations.media.Schema;
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class ResolveOobiRequest {
 
-    @Schema(description = "The wallet's OOBI URL, containing an /oobi/{aid} path segment")
+    @Schema(description = "The wallet's OOBI URL, containing an /oobi/{aid} path segment",
+            example = "https://keria.example.com/oobi/<wallet AID>/agent/<agent AID>")
     @NotBlank
     private String oobiUrl;
 
-    @Schema(description = "Required to switch to a different AID once already linked (design §4.7)")
+    @Schema(description = "Required to switch to a different AID once already linked (design §4.7)",
+            example = "false")
     private boolean relink;
 }

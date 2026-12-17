@@ -13,6 +13,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -45,7 +46,7 @@ public class VleiSettingsController {
             })
     @GetMapping(value = "/organisations/{orgId}/vlei-settings", produces = APPLICATION_JSON_VALUE)
     @PreAuthorize("@permissions.can(#orgId, 'attestation_settings', 'view')")
-    public ResponseEntity<Object> get(@PathVariable("orgId") String orgId) {
+    public ResponseEntity<Object> get(@PathVariable("orgId") @Parameter(example = "75f95560c1d883ee7628993da5adf725a5d97a13929fd4f477be0faf5020ca94") String orgId) {
         if (!keycloakSecurityHelper.canUserAccessOrg(orgId)) {
             return forbidden(orgId);
         }
@@ -63,7 +64,7 @@ public class VleiSettingsController {
             })
     @PutMapping(value = "/organisations/{orgId}/vlei-settings", produces = APPLICATION_JSON_VALUE, consumes = APPLICATION_JSON_VALUE)
     @PreAuthorize("@permissions.can(#orgId, 'attestation_settings', 'edit')")
-    public ResponseEntity<Object> update(@PathVariable("orgId") String orgId, @RequestBody VleiSettingsUpdate body) {
+    public ResponseEntity<Object> update(@PathVariable("orgId") @Parameter(example = "75f95560c1d883ee7628993da5adf725a5d97a13929fd4f477be0faf5020ca94") String orgId, @RequestBody VleiSettingsUpdate body) {
         if (!keycloakSecurityHelper.canUserAccessOrg(orgId)) {
             return forbidden(orgId);
         }

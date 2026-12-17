@@ -18,6 +18,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class StepRetryRequest {
 
-    @Schema(description = "Retry the step currently being waited on, after its cooldown has elapsed")
+    @Schema(description = "Retry the step currently being waited on, after its cooldown has elapsed",
+            example = "false")
     private boolean retry;
 }
