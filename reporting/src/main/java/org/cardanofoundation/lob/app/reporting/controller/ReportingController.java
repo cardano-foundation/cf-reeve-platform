@@ -35,6 +35,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.ExampleObject;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -92,7 +93,27 @@ public class ReportingController {
     public ResponseEntity<ReportResponseDto> create(
         @Valid @RequestBody @io.swagger.v3.oas.annotations.parameters.RequestBody(
             description = "Report data. For GENERATED dataMode, fields are auto-calculated. For USER dataMode, provide fields manually.",
-            required = true
+            required = true,
+            content = @Content(
+                mediaType = APPLICATION_JSON_VALUE,
+                schema = @Schema(implementation = ReportDto.class),
+                examples = @ExampleObject(
+                    name = "Manual report",
+                    summary = "A report for the manual template example: use the ids returned when creating the template",
+                    value = """
+                        {
+                          "organisationId": "75f95560c1d883ee7628993da5adf725a5d97a13929fd4f477be0faf5020ca94",
+                          "reportTemplateId": "<template id>",
+                          "name": "Demo Report",
+                          "intervalType": "QUARTER",
+                          "period": 1,
+                          "year": 2026,
+                          "dataMode": "USER",
+                          "fields": [{ "templateFieldId": 1, "templateFieldName": "Amount", "value": 1000 }]
+                        }
+                        """
+                )
+            )
         ) ReportDto report
     ) {
         log.debug("POST /api/reports - Creating report: {}", report.getName());

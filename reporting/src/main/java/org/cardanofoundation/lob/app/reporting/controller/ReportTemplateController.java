@@ -34,6 +34,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.ExampleObject;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -90,6 +91,24 @@ public class ReportTemplateController {
             consumes = MediaType.APPLICATION_JSON_VALUE)
     @PreAuthorize("@permissions.can(#template?.organisationId, 'report_templates', 'create')")
     public ResponseEntity<ReportTemplateResponseDto> create(
+            @io.swagger.v3.oas.annotations.parameters.RequestBody(
+                    required = true,
+                    content = @Content(mediaType = APPLICATION_JSON_VALUE,
+                            schema = @Schema(implementation = ReportTemplateDto.class),
+                            examples = @ExampleObject(name = "Manual template",
+                                    summary = "A template with one field, whose value is typed into each report",
+                                    value = """
+                                    {
+                                      "organisationId": "75f95560c1d883ee7628993da5adf725a5d97a13929fd4f477be0faf5020ca94",
+                                      "name": "Demo Template",
+                                      "description": "A manual template with one field",
+                                      "reportTemplateType": "CUSTOM",
+                                      "dataMode": "USER",
+                                      "reportStandard": "Not applicable",
+                                      "fields": [{ "fieldName": "Amount", "dateRange": "PERIOD" }],
+                                      "validationRules": []
+                                    }
+                                    """)))
             @RequestBody(required = true) ReportTemplateDto template) {
         log.debug("POST /api/report-templates - Creating template: {}", template.getName());
 
