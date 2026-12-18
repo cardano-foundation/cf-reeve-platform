@@ -10,6 +10,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Predicate;
 
 import javax.annotation.Nullable;
 
@@ -94,6 +95,15 @@ public class KeriCredentialService {
      *  {@link #isGrantRoute} then tells the two apart on the notification that actually arrives. */
     private static final List<String> OFFER_OR_GRANT_ROUTES =
             List.of("/exn/ipex/offer", "/ipex/offer", "/exn/ipex/grant", "/ipex/grant");
+
+    /**
+     * Only an exchange the given wallet sent. One Reeve agent serves every user, so several presentations can be
+     * waiting at once on the same routes; route alone would let one user's ceremony claim (and, for an offer,
+     * delete) another user's reply. {@code i} is the exn's sender, the AID that signed it, so it is always present.
+     */
+    static Predicate<Map<String, Object>> sentBy(String walletAid) {
+        return exn -> walletAid != null && walletAid.equals(exn.get("i"));
+    }
 
     /** The {@code KERI_DATETIME} pattern: passed explicitly to
      *  every exn this class builds rather than relying on the pinned signify jar's own
@@ -265,14 +275,14 @@ public class KeriCredentialService {
      * <p>Retry pre-check: before sending a fresh IPEX apply, look for a late-arriving offer OR grant left
      * over from a previous attempt. Dual-path: the real wallet was observed to present via a spontaneous
      * grant with no offer at all, so this pre-check — like the wait after the apply — must watch for
-     * either. Route-only, like every claim in this module — see KeriNotificationCorrelator#awaitByRoute's
-     * javadoc. Found: resume straight into the matching continuation without resending the apply. Not
+     * either. Only replies from this user's own wallet count ({@link #sentBy}). Found: resume straight into the matching continuation without resending the apply. Not
      * found (or this is the first attempt, requestExnSaid still null): build + send a fresh apply.
      */
     private Either<ProblemDetail, CorrelatedNotification> claimOfferOrGrant(KeriAttestationCeremonyEntity ceremony,
             String ceremonyId, int generation, String linkedAid, String agentName, boolean retry) {
         if (retry && ceremony.getRequestExnSaid() != null) {
-            Optional<CorrelatedNotification> late = correlator.awaitByRoute(OFFER_OR_GRANT_ROUTES, RETRY_PRECHECK_TIMEOUT);
+            Optional<CorrelatedNotification> late = correlator.awaitByRoute(OFFER_OR_GRANT_ROUTES, RETRY_PRECHECK_TIMEOUT,
+                    Set.of(), sentBy(linkedAid));
             if (late.isPresent()) {
                 return Either.right(late.get());
             }
@@ -287,7 +297,7 @@ public class KeriCredentialService {
 
         log.info("waiting for offer or grant (routes {})", OFFER_OR_GRANT_ROUTES);
         Optional<CorrelatedNotification> claimed =
-                correlator.awaitByRoute(OFFER_OR_GRANT_ROUTES, properties.remotesignTimeout());
+                correlator.awaitByRoute(OFFER_OR_GRANT_ROUTES, properties.remotesignTimeout(), Set.of(), sentBy(linkedAid));
         if (claimed.isEmpty()) {
             return Either.left(failCredentialRequest(ceremonyId, generation, KeriAttestationProblems.KERI_WALLET_TIMEOUT,
                     "Timed out waiting for /exn/ipex/offer or /exn/ipex/grant." + walletDeliveryHint()).getLeft());
@@ -329,7 +339,8 @@ public class KeriCredentialService {
         log.info("agree sent");
 
         log.info("waiting for grant (routes {})", GRANT_ROUTES);
-        Optional<CorrelatedNotification> grant = correlator.awaitByRoute(GRANT_ROUTES, properties.remotesignTimeout());
+        Optional<CorrelatedNotification> grant = correlator.awaitByRoute(GRANT_ROUTES, properties.remotesignTimeout(),
+                Set.of(), sentBy(linkedAid));
         if (grant.isEmpty()) {
             return Either.left(failCredentialRequest(ceremonyId, generation, KeriAttestationProblems.KERI_WALLET_TIMEOUT,
                     "Timed out waiting for /exn/ipex/grant." + walletDeliveryHint()).getLeft());

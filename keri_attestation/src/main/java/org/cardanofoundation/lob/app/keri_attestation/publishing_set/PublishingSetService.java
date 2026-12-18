@@ -485,7 +485,10 @@ public class PublishingSetService implements PublishingSetApi {
      */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public Optional<ProblemDetail> publishOnAnchor(String ceremonyId, String setId, String userId) {
-        Optional<PublishingSetEntity> found = setRepository.findById(setId);
+        // Locked from the first read: consumeSigned locks it again, but Hibernate hands back the instance
+        // already in this persistence context without re-reading it, so an unlocked first read would let a
+        // cancel or reject committed in between be overwritten by this signature.
+        Optional<PublishingSetEntity> found = setRepository.findByIdForUpdate(setId);
         if (found.isEmpty()) {
             return Optional.of(setNotFound(setId));
         }

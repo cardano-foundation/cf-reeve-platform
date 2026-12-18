@@ -44,6 +44,13 @@ public class ReportEntityRepositoryGateway {
             reportEntityRepository.save(reportEntity);
         } else {
             ReportEntity existingEntity = existing.get();
+            if (existingEntity.getAttestation().isPresent() && reportEntity.getAttestation().isEmpty()) {
+                // A signed report is never downgraded: an unattested publish of the same report must not
+                // replace the frozen bytes and the signature the wallet approved.
+                log.warn("Ignoring an unattested publish of report {}: it is already stored with a vLEI attestation (set {})",
+                        existingEntity.getId(), existingEntity.getAttestation().get().setId());
+                return;
+            }
             boolean notYetSubmitted = existingEntity.getL1SubmissionData()
                     .flatMap(l1 -> l1.getPublishStatus())
                     .map(status -> status == BlockchainPublishStatus.STORED)

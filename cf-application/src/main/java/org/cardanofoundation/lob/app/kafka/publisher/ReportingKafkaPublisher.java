@@ -5,9 +5,10 @@ import lombok.extern.slf4j.Slf4j;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import org.springframework.context.event.EventListener;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.event.TransactionPhase;
+import org.springframework.transaction.event.TransactionalEventListener;
 
 import org.cardanofoundation.lob.app.reporting.dto.events.PublishReportEvent;
 import org.cardanofoundation.lob.app.reporting.dto.events.RetryReportBroadcastEvent;
@@ -26,13 +27,14 @@ public class ReportingKafkaPublisher {
     @Value("${lob.reporting.topics.retry-report-broadcast-event}")
     private String retryReportBroadcastEventTopic;
 
-    @EventListener
+    // After commit: a report must never reach the publisher while the transaction that published it can still roll back
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     public void handlePublishReportEvent(PublishReportEvent event) {
         log.info("Sending PublishReportEvent to Kafka: {}", event);
         kafkaTemplate.send(publishReportEventTopic, event);
     }
 
-    @EventListener
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     public void handleRetryReportBroadcastEvent(RetryReportBroadcastEvent event) {
         log.info("Sending RetryReportBroadcastEvent to Kafka: {}", event);
         kafkaTemplate.send(retryReportBroadcastEventTopic, event);

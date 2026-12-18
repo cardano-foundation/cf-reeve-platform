@@ -1,6 +1,7 @@
 package org.cardanofoundation.lob.app.keri_attestation.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -291,13 +292,13 @@ class KeriCredentialServiceTest {
                 any(), any())).thenReturn(new ExchangeMessageResult(applyExn, List.of("sig1"), "atc1"));
         stubGuardedUpdateSuccess(ceremony);
 
-        lenient().when(correlator.awaitByRoute(eq(OFFER_OR_GRANT_ROUTES), any()))
+        lenient().when(correlator.awaitByRoute(eq(OFFER_OR_GRANT_ROUTES), any(), any(), any()))
                 .thenReturn(Optional.of(new CorrelatedNotification(OFFER_NOTIF_ID, OFFER_SAID, Map.of())));
 
         Serder agreeExn = serderWithSaid(AGREE_SAID);
         lenient().when(ipex.agree(any())).thenReturn(new ExchangeMessageResult(agreeExn, List.of("sig2"), "atc2"));
 
-        lenient().when(correlator.awaitByRoute(eq(GRANT_ROUTES), any()))
+        lenient().when(correlator.awaitByRoute(eq(GRANT_ROUTES), any(), any(), any()))
                 .thenReturn(Optional.of(new CorrelatedNotification(GRANT_NOTIF_ID, GRANT_SAID,
                         grantExn(LINKED_AID, CREDENTIAL_SAID))));
 
@@ -315,6 +316,26 @@ class KeriCredentialServiceTest {
     }
 
     // ==================== presentCredential: happy path ====================
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void presentCredential_claimsOnlyOffersAndGrantsSentByTheUsersOwnWallet() throws Exception {
+        // One agent serves every user: route alone would let this ceremony take another user's offer or grant.
+        KeriAttestationCeremonyEntity ceremony = ceremony(null);
+        stubHappyPath(ceremony);
+
+        service.presentCredential(CEREMONY_ID, ORGANISATION_ID, USER_ID, false);
+
+        ArgumentCaptor<java.util.function.Predicate<Map<String, Object>>> offerOrGrant = ArgumentCaptor.forClass(java.util.function.Predicate.class);
+        ArgumentCaptor<java.util.function.Predicate<Map<String, Object>>> grant = ArgumentCaptor.forClass(java.util.function.Predicate.class);
+        verify(correlator).awaitByRoute(eq(OFFER_OR_GRANT_ROUTES), any(), any(), offerOrGrant.capture());
+        verify(correlator).awaitByRoute(eq(GRANT_ROUTES), any(), any(), grant.capture());
+        for (java.util.function.Predicate<Map<String, Object>> sentByTheWallet : List.of(offerOrGrant.getValue(), grant.getValue())) {
+            assertTrue(sentByTheWallet.test(Map.of("i", LINKED_AID)));
+            assertFalse(sentByTheWallet.test(Map.of("i", "EANOTHERUSERSWALLET0000000000000000000")));
+            assertFalse(sentByTheWallet.test(Map.of()));
+        }
+    }
 
     @Test
     void presentCredentialHappyPathWalksApplyOfferAgreeGrantAdmitValidatesAndCompletesInOrder() throws Exception {
@@ -526,7 +547,7 @@ class KeriCredentialServiceTest {
                 .thenReturn(new ExchangeMessageResult(exn, List.of("sig1"), "atc1"));
         stubGuardedUpdateSuccess(ceremony);
         // Neither an offer nor a grant ever arrives.
-        when(correlator.awaitByRoute(eq(OFFER_OR_GRANT_ROUTES), any())).thenReturn(Optional.empty());
+        when(correlator.awaitByRoute(eq(OFFER_OR_GRANT_ROUTES), any(), any(), any())).thenReturn(Optional.empty());
 
         Either<ProblemDetail, CeremonyView> result = service.presentCredential(CEREMONY_ID, ORGANISATION_ID, USER_ID, false);
 
@@ -550,11 +571,11 @@ class KeriCredentialServiceTest {
         when(exchanges.createExchangeMessage(any(), eq("/ipex/apply"), anyMap(), anyMap(), eq(LINKED_AID), any(), any()))
                 .thenReturn(new ExchangeMessageResult(applyExn, List.of("sig1"), "atc1"));
         stubGuardedUpdateSuccess(ceremony);
-        when(correlator.awaitByRoute(eq(OFFER_OR_GRANT_ROUTES), any()))
+        when(correlator.awaitByRoute(eq(OFFER_OR_GRANT_ROUTES), any(), any(), any()))
                 .thenReturn(Optional.of(new CorrelatedNotification(OFFER_NOTIF_ID, OFFER_SAID, Map.of())));
         Serder agreeExn = serderWithSaid(AGREE_SAID);
         when(ipex.agree(any())).thenReturn(new ExchangeMessageResult(agreeExn, List.of("sig2"), "atc2"));
-        when(correlator.awaitByRoute(eq(GRANT_ROUTES), any())).thenReturn(Optional.empty());
+        when(correlator.awaitByRoute(eq(GRANT_ROUTES), any(), any(), any())).thenReturn(Optional.empty());
 
         Either<ProblemDetail, CeremonyView> result = service.presentCredential(CEREMONY_ID, ORGANISATION_ID, USER_ID, false);
 
@@ -694,11 +715,11 @@ class KeriCredentialServiceTest {
         when(ceremonyService.beginStep(CEREMONY_ID, ORGANISATION_ID, USER_ID, CeremonyState.OOBI_RESOLVED,
                 CeremonyState.CREDENTIAL_REQUESTED, true)).thenReturn(Either.right(ceremony));
         when(identityLinkRepository.findById(USER_ID)).thenReturn(Optional.of(link(LINKED_AID)));
-        when(correlator.awaitByRoute(eq(OFFER_OR_GRANT_ROUTES), any()))
+        when(correlator.awaitByRoute(eq(OFFER_OR_GRANT_ROUTES), any(), any(), any()))
                 .thenReturn(Optional.of(new CorrelatedNotification(OFFER_NOTIF_ID, OFFER_SAID, Map.of())));
         Serder agreeExn = serderWithSaid(AGREE_SAID);
         when(ipex.agree(any())).thenReturn(new ExchangeMessageResult(agreeExn, List.of("sig2"), "atc2"));
-        when(correlator.awaitByRoute(eq(GRANT_ROUTES), any()))
+        when(correlator.awaitByRoute(eq(GRANT_ROUTES), any(), any(), any()))
                 .thenReturn(Optional.of(new CorrelatedNotification(GRANT_NOTIF_ID, GRANT_SAID,
                         grantExn(LINKED_AID, CREDENTIAL_SAID))));
         Serder admitExn = serderWithSaid(ADMIT_SAID);
@@ -731,7 +752,7 @@ class KeriCredentialServiceTest {
         // The FIRST awaitByRoute(OFFER_OR_GRANT_ROUTES, ...) call is the short retry pre-check (must
         // find nothing, so the apply actually gets resent); the SECOND is the normal post-apply wait
         // (stubHappyPath's own present-offer default, reused here for the second invocation).
-        when(correlator.awaitByRoute(eq(OFFER_OR_GRANT_ROUTES), any()))
+        when(correlator.awaitByRoute(eq(OFFER_OR_GRANT_ROUTES), any(), any(), any()))
                 .thenReturn(Optional.empty())
                 .thenReturn(Optional.of(new CorrelatedNotification(OFFER_NOTIF_ID, OFFER_SAID, Map.of())));
 
@@ -757,7 +778,7 @@ class KeriCredentialServiceTest {
         // Only an unread GRANT notification is ever present -- the live Veridian evidence this
         // dual-path branch exists for: after the apply, the wallet sends a grant directly, with no
         // offer (and therefore no agree) at all.
-        when(correlator.awaitByRoute(eq(OFFER_OR_GRANT_ROUTES), any()))
+        when(correlator.awaitByRoute(eq(OFFER_OR_GRANT_ROUTES), any(), any(), any()))
                 .thenReturn(Optional.of(new CorrelatedNotification(GRANT_NOTIF_ID, GRANT_SAID,
                         directGrantExn(LINKED_AID, CREDENTIAL_SAID), "/exn/ipex/grant")));
 
@@ -823,7 +844,7 @@ class KeriCredentialServiceTest {
         when(exchanges.createExchangeMessage(any(), eq("/ipex/apply"), anyMap(), anyMap(), eq(LINKED_AID), any(), any()))
                 .thenReturn(new ExchangeMessageResult(applyExn, List.of("sig1"), "atc1"));
         stubGuardedUpdateSuccess(ceremony);
-        when(correlator.awaitByRoute(eq(OFFER_OR_GRANT_ROUTES), any()))
+        when(correlator.awaitByRoute(eq(OFFER_OR_GRANT_ROUTES), any(), any(), any()))
                 .thenReturn(Optional.of(new CorrelatedNotification(GRANT_NOTIF_ID, GRANT_SAID,
                         directGrantExn(LINKED_AID, CREDENTIAL_SAID), "/exn/ipex/grant")));
         Serder admitExn = serderWithSaid(ADMIT_SAID);
@@ -856,7 +877,7 @@ class KeriCredentialServiceTest {
         when(ceremonyService.beginStep(CEREMONY_ID, ORGANISATION_ID, USER_ID, CeremonyState.OOBI_RESOLVED,
                 CeremonyState.CREDENTIAL_REQUESTED, true)).thenReturn(Either.right(ceremony));
         when(identityLinkRepository.findById(USER_ID)).thenReturn(Optional.of(link(LINKED_AID)));
-        when(correlator.awaitByRoute(eq(OFFER_OR_GRANT_ROUTES), any()))
+        when(correlator.awaitByRoute(eq(OFFER_OR_GRANT_ROUTES), any(), any(), any()))
                 .thenReturn(Optional.of(new CorrelatedNotification(GRANT_NOTIF_ID, GRANT_SAID,
                         directGrantExn(LINKED_AID, CREDENTIAL_SAID), "/exn/ipex/grant")));
         Serder admitExn = serderWithSaid(ADMIT_SAID);
@@ -894,7 +915,7 @@ class KeriCredentialServiceTest {
         when(exchanges.createExchangeMessage(any(), eq("/ipex/apply"), anyMap(), anyMap(), eq(LINKED_AID), any(), any()))
                 .thenReturn(new ExchangeMessageResult(applyExn, List.of("sig1"), "atc1"));
         stubGuardedUpdateSuccess(ceremony);
-        when(correlator.awaitByRoute(eq(OFFER_OR_GRANT_ROUTES), any()))
+        when(correlator.awaitByRoute(eq(OFFER_OR_GRANT_ROUTES), any(), any(), any()))
                 .thenReturn(Optional.of(new CorrelatedNotification(GRANT_NOTIF_ID, GRANT_SAID,
                         grantExn(LINKED_AID, CREDENTIAL_SAID), "/exn/ipex/grant")));
         Serder admitExn = serderWithSaid(ADMIT_SAID);
@@ -930,7 +951,7 @@ class KeriCredentialServiceTest {
                 .thenReturn(new ExchangeMessageResult(applyExn, List.of("sig1"), "atc1"));
         stubGuardedUpdateSuccess(ceremony);
         Map<String, Object> grantExnWithoutAcdc = Map.of("i", LINKED_AID, "r", "/exn/ipex/grant");
-        when(correlator.awaitByRoute(eq(OFFER_OR_GRANT_ROUTES), any()))
+        when(correlator.awaitByRoute(eq(OFFER_OR_GRANT_ROUTES), any(), any(), any()))
                 .thenReturn(Optional.of(new CorrelatedNotification(GRANT_NOTIF_ID, GRANT_SAID, grantExnWithoutAcdc,
                         "/exn/ipex/grant")));
 

@@ -232,7 +232,7 @@ class KeriCredentialServiceSchemaGuardTest {
     @Test
     void rejectsGrantWithForeignSchemaBeforeAdmit() {
         beginFreshStep();
-        when(mockCorrelator.awaitByRoute(eq(OFFER_OR_GRANT_ROUTES), any()))
+        when(mockCorrelator.awaitByRoute(eq(OFFER_OR_GRANT_ROUTES), any(), any(), any()))
                 .thenReturn(Optional.of(new CorrelatedNotification(GRANT_NOTIF_ID, GRANT_SAID,
                         grantExn(FOREIGN_SCHEMA_SAID), "/exn/ipex/grant")));
 
@@ -254,9 +254,9 @@ class KeriCredentialServiceSchemaGuardTest {
     @Test
     void rejectsNegotiatedGrantWithForeignSchemaBeforeAdmit() {
         beginFreshStep();
-        when(mockCorrelator.awaitByRoute(eq(OFFER_OR_GRANT_ROUTES), any()))
+        when(mockCorrelator.awaitByRoute(eq(OFFER_OR_GRANT_ROUTES), any(), any(), any()))
                 .thenReturn(Optional.of(new CorrelatedNotification(OFFER_NOTIF_ID, OFFER_SAID, Map.of())));
-        when(mockCorrelator.awaitByRoute(eq(GRANT_ROUTES), any()))
+        when(mockCorrelator.awaitByRoute(eq(GRANT_ROUTES), any(), any(), any()))
                 .thenReturn(Optional.of(new CorrelatedNotification(GRANT_NOTIF_ID, GRANT_SAID,
                         grantExn(FOREIGN_SCHEMA_SAID))));
 
@@ -276,7 +276,7 @@ class KeriCredentialServiceSchemaGuardTest {
     @Test
     void rejectsGrantWhoseAcdcNamesNoSchema() {
         beginFreshStep();
-        when(mockCorrelator.awaitByRoute(eq(OFFER_OR_GRANT_ROUTES), any()))
+        when(mockCorrelator.awaitByRoute(eq(OFFER_OR_GRANT_ROUTES), any(), any(), any()))
                 .thenReturn(Optional.of(new CorrelatedNotification(GRANT_NOTIF_ID, GRANT_SAID,
                         Map.of("i", LINKED_AID, "r", "/exn/ipex/grant",
                                 "e", Map.of("acdc", Map.of("d", CREDENTIAL_SAID))), "/exn/ipex/grant")));
@@ -295,7 +295,7 @@ class KeriCredentialServiceSchemaGuardTest {
         // The apply asks for SCHEMA_SAID, but Veridian presents spontaneously: a credential of the
         // other configured schema is still admitted.
         beginFreshStep();
-        when(mockCorrelator.awaitByRoute(eq(OFFER_OR_GRANT_ROUTES), any()))
+        when(mockCorrelator.awaitByRoute(eq(OFFER_OR_GRANT_ROUTES), any(), any(), any()))
                 .thenReturn(Optional.of(new CorrelatedNotification(GRANT_NOTIF_ID, GRANT_SAID,
                         grantExn(SECOND_SCHEMA_SAID), "/exn/ipex/grant")));
         Serder admitExn = serderWithSaid("EADMIT");

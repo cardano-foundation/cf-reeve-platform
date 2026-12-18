@@ -187,20 +187,34 @@ public class CardanoDispatcher {
                                                                String organisationId,
                                                                Set<E> unit) {
         Set<E> onChain = new HashSet<>();
+        Set<E> unknown = new HashSet<>();
         for (E entity : unit) {
             Optional<L1SubmissionData> previous = entity.getL1SubmissionData();
             Optional<String> previousHash = previous.flatMap(L1SubmissionData::getTransactionHash);
-            if (previousHash.isPresent() && isOnChain(previousHash.get())) {
-                Long creationSlot = previous.flatMap(L1SubmissionData::getCreationSlot).orElse(null);
-                entity.setL1SubmissionData(Optional.of(L1SubmissionData.builder()
-                        .transactionHash(previousHash.get())
-                        .creationSlot(creationSlot)
-                        .absoluteSlot(previous.flatMap(L1SubmissionData::getAbsoluteSlot).orElse(null))
-                        .publishStatus(SUBMITTED)
-                        .build()));
-                module.store(entity);
-                onChain.add(entity);
-                log.info("'{}' previous tx {} is already on-chain, not sending it again", module.type(), previousHash.get());
+            ChainCheck check = previousHash.map(this::lookUpOnChain).orElse(ChainCheck.NOT_ON_CHAIN);
+            switch (check) {
+                case ON_CHAIN -> {
+                    entity.setL1SubmissionData(Optional.of(L1SubmissionData.builder()
+                            .transactionHash(previousHash.orElseThrow())
+                            .creationSlot(previous.flatMap(L1SubmissionData::getCreationSlot).orElse(null))
+                            .absoluteSlot(previous.flatMap(L1SubmissionData::getAbsoluteSlot).orElse(null))
+                            .publishStatus(SUBMITTED)
+                            .build()));
+                    module.store(entity);
+                    onChain.add(entity);
+                    log.info("'{}' previous tx {} is already on-chain, not sending it again", module.type(),
+                            previousHash.orElseThrow());
+                }
+                case UNKNOWN -> {
+                    // Fail closed: the chain can't tell us whether the earlier tx landed, so sending a new one
+                    // could publish the same signed data twice. Try again on the next run.
+                    log.warn("'{}' could not check whether previous tx {} is on-chain; not sending it again this run",
+                            module.type(), previousHash.orElseThrow());
+                    unknown.add(entity);
+                }
+                case NOT_ON_CHAIN -> {
+                    // no hash yet, or the earlier tx never landed: send it
+                }
             }
         }
         if (!onChain.isEmpty()) {
@@ -209,6 +223,7 @@ public class CardanoDispatcher {
 
         Set<E> remaining = new HashSet<>(unit);
         remaining.removeAll(onChain);
+        remaining.removeAll(unknown);
 
         return remaining;
     }
@@ -222,11 +237,27 @@ public class CardanoDispatcher {
     }
 
     private boolean isOnChain(String txHash) {
+        return lookUpOnChain(txHash) == ChainCheck.ON_CHAIN;
+    }
+
+    /** What the chain says about a transaction we sent before. */
+    private enum ChainCheck {
+        ON_CHAIN,
+        NOT_ON_CHAIN,
+        /** The chain couldn't be asked (reader error or exception). */
+        UNKNOWN
+    }
+
+    private ChainCheck lookUpOnChain(String txHash) {
         try {
-            return blockchainReaderPublicApi.getTxDetails(txHash).map(Optional::isPresent).getOrElse(false);
+            return blockchainReaderPublicApi.getTxDetails(txHash)
+                    .fold(problem -> {
+                        log.warn("Could not check whether tx {} is on-chain: {}", txHash, problem.getDetail());
+                        return ChainCheck.UNKNOWN;
+                    }, details -> details.isPresent() ? ChainCheck.ON_CHAIN : ChainCheck.NOT_ON_CHAIN);
         } catch (Exception e) {
             log.warn("Could not check whether tx {} is on-chain: {}", txHash, e.getMessage());
-            return false;
+            return ChainCheck.UNKNOWN;
         }
     }
 

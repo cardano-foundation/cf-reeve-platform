@@ -37,7 +37,7 @@ public class BlockchainPublisherEventHandler {
         );
     }
 
-    @EventListener
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     @Async
     public void handleReportPublishingEvent(PublishReportEvent event) {
         log.info("Received ReportPublishEvent: {}", event);
@@ -45,7 +45,7 @@ public class BlockchainPublisherEventHandler {
         blockchainPublisherService.storeReportsForDispatchLater(event);
     }
 
-    @EventListener
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     @Async
     public void handleRetryReportBroadcast(RetryReportBroadcastEvent event) {
         log.info("Received RetryReportBroadcastEvent: {}", event);

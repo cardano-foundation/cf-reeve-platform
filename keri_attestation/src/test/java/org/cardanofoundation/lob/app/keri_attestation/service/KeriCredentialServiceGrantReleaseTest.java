@@ -230,7 +230,7 @@ class KeriCredentialServiceGrantReleaseTest {
     }
 
     private void acceptedDirectGrant() {
-        when(mockCorrelator.awaitByRoute(eq(OFFER_OR_GRANT_ROUTES), any()))
+        when(mockCorrelator.awaitByRoute(eq(OFFER_OR_GRANT_ROUTES), any(), any(), any()))
                 .thenReturn(Optional.of(new CorrelatedNotification(GRANT_NOTIF_ID, GRANT_SAID,
                         grantExn(SCHEMA_SAID), "/exn/ipex/grant")));
     }
@@ -269,7 +269,7 @@ class KeriCredentialServiceGrantReleaseTest {
     @Test
     void grantWithoutEmbeddedAcdcIsReleased() {
         beginFreshStep();
-        when(mockCorrelator.awaitByRoute(eq(OFFER_OR_GRANT_ROUTES), any()))
+        when(mockCorrelator.awaitByRoute(eq(OFFER_OR_GRANT_ROUTES), any(), any(), any()))
                 .thenReturn(Optional.of(new CorrelatedNotification(GRANT_NOTIF_ID, GRANT_SAID,
                         Map.of("i", LINKED_AID, "r", "/exn/ipex/grant", "e", Map.of()), "/exn/ipex/grant")));
 
@@ -326,9 +326,9 @@ class KeriCredentialServiceGrantReleaseTest {
     @Test
     void negotiatedValidationRejectionReleasesTheGrant() throws Exception {
         beginFreshStep();
-        when(mockCorrelator.awaitByRoute(eq(OFFER_OR_GRANT_ROUTES), any()))
+        when(mockCorrelator.awaitByRoute(eq(OFFER_OR_GRANT_ROUTES), any(), any(), any()))
                 .thenReturn(Optional.of(new CorrelatedNotification(OFFER_NOTIF_ID, OFFER_SAID, Map.of())));
-        when(mockCorrelator.awaitByRoute(eq(GRANT_ROUTES), any()))
+        when(mockCorrelator.awaitByRoute(eq(GRANT_ROUTES), any(), any(), any()))
                 .thenReturn(Optional.of(new CorrelatedNotification(GRANT_NOTIF_ID, GRANT_SAID, grantExn(SCHEMA_SAID))));
         admitSucceeds();
         when(cesrFetcher.fetch(CREDENTIAL_SAID)).thenReturn(Optional.of("cesr"));

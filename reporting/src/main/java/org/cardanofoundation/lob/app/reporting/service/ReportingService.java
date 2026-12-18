@@ -857,7 +857,10 @@ public class ReportingService {
     }
 
     public Either<ProblemDetail, ReportResponseDto> publish(ReportIdRequest request) {
-        Optional<ReportEntity> reportO = reportRepository.findByOrganisationIdAndId(request.getOrganisationId(), request.getReportId());
+        // Row lock, the same one the attested publish takes: without it a plain publish could pass the
+        // "already published" and "locked for attestation" checks just as a signed publish commits, and
+        // publish the report a second time without its attestation.
+        Optional<ReportEntity> reportO = reportRepository.findByOrganisationIdAndIdForUpdate(request.getOrganisationId(), request.getReportId());
         if (reportO.isEmpty()) {
             ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, Constants.REPORT_WITH_ID_S_DOES_NOT_EXIST.formatted(request.getReportId()));
             problem.setTitle(Constants.REPORT_NOT_FOUND);

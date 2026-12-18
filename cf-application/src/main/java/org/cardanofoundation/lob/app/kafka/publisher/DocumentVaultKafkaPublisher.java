@@ -5,9 +5,10 @@ import lombok.extern.slf4j.Slf4j;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import org.springframework.context.event.EventListener;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.event.TransactionPhase;
+import org.springframework.transaction.event.TransactionalEventListener;
 
 import org.cardanofoundation.lob.app.blockchain_common.domain.events.DocumentPublishCommand;
 
@@ -33,7 +34,9 @@ public class DocumentVaultKafkaPublisher {
     @Value("${lob.document_vault.topics.document-publish-command}")
     private String documentPublishCommandTopic;
 
-    @EventListener
+    // After commit, like the in-process handler of this event: nothing leaves the process while the
+    // transaction that raised it can still roll back. fallbackExecution: some emitters run outside a transaction.
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     public void handleDocumentPublishCommand(DocumentPublishCommand command) {
         // The command carries the base64 ciphertext, so log the id only - never the event.
         log.info("Sending DocumentPublishCommand to Kafka for document: {}", command.documentId());
