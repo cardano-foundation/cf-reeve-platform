@@ -280,4 +280,40 @@ class CardanoDispatcherTest {
         assertThat(tx.getL1SubmissionData().orElseThrow().getTransactionHash()).contains("hash-2");
     }
 
+    @Test
+    void tracked_chainLookupFails_rowIsNotSentAgainThisRun() {
+        // Fail closed: if the chain can't say whether the earlier tx landed, a new one could publish the
+        // same signed data twice.
+        TransactionEntity tx = TransactionEntity.builder().id("tx1").build();
+        tx.setL1SubmissionData(Optional.of(L1SubmissionData.builder()
+                .transactionHash("unknown").creationSlot(7L).publishStatus(BlockchainPublishStatus.STORED).build()));
+        trackedBatch(tx);
+        ProblemDetail readerDown = ProblemDetail.forStatus(503);
+        readerDown.setDetail("indexer unavailable");
+        when(blockchainReaderPublicApi.getTxDetails("unknown")).thenReturn(Either.left(readerDown));
+
+        dispatcher.dispatch(module);
+
+        verify(module, never()).buildL1Transaction(anyString(), any());
+        verifyNoInteractions(transactionSubmissionService);
+        verify(l1SubmissionDataUpdater, never()).applyFailure(any(), any());
+        assertThat(tx.getL1SubmissionData().orElseThrow().getTransactionHash()).contains("unknown");
+        assertThat(tx.getL1SubmissionData().orElseThrow().getPublishStatus()).contains(BlockchainPublishStatus.STORED);
+    }
+
+    @Test
+    void tracked_chainLookupThrows_rowIsNotSentAgainThisRun() {
+        TransactionEntity tx = TransactionEntity.builder().id("tx1").build();
+        tx.setL1SubmissionData(Optional.of(L1SubmissionData.builder()
+                .transactionHash("unknown").creationSlot(7L).publishStatus(BlockchainPublishStatus.STORED).build()));
+        trackedBatch(tx);
+        when(blockchainReaderPublicApi.getTxDetails("unknown")).thenThrow(new IllegalStateException("connection refused"));
+
+        dispatcher.dispatch(module);
+
+        verify(module, never()).buildL1Transaction(anyString(), any());
+        verifyNoInteractions(transactionSubmissionService);
+        verify(l1SubmissionDataUpdater, never()).applyFailure(any(), any());
+    }
+
 }

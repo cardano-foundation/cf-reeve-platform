@@ -37,9 +37,10 @@ import org.cardanofoundation.lob.app.keri_attestation.config.KeriAttestationProp
  * of the routes the caller is waiting on — the FIRST such match wins. There is no sender check, no
  * thread-back check, and no recipient-prefix check: a real Veridian wallet's IPEX offer/grant and
  * remotesign ref replies were found, under live wallet testing, not to reliably carry those extra
- * correlation fields, so requiring them unconditionally would silently discard a legitimate reply. A
- * single agent only ever has one ceremony outstanding on a given route at a time, so the route match
- * alone is enough to identify which reply belongs to which wait.
+ * correlation fields, so requiring them unconditionally would silently discard a legitimate reply. Route
+ * alone is NOT enough, though: one agent serves every user, so several ceremonies can wait on the same route
+ * at once. Every caller therefore passes a predicate on the fetched exn: the IPEX offer and grant waits check
+ * the sender ({@code i}, the wallet that signed it), the remotesign ref wait checks causality.
  *
  * <p>The exception is a caller that CAN prove causality from the fetched exchange: the remotesign ref
  * carries {@code p} (our request's SAID), {@code i} (the wallet) and {@code rp} (our agent) on the exn

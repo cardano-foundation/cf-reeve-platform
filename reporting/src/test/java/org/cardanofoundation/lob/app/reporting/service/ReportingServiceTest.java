@@ -797,7 +797,7 @@ class ReportingServiceTest {
     @Test
     void publish_reportNotFound() {
         ReportIdRequest request = ReportIdRequest.builder().organisationId("org123").reportId("report123").build();
-        when(reportRepository.findByOrganisationIdAndId("org123", "report123")).thenReturn(Optional.empty());
+        when(reportRepository.findByOrganisationIdAndIdForUpdate("org123", "report123")).thenReturn(Optional.empty());
 
         Either<ProblemDetail, ReportResponseDto> result = reportingService.publish(request);
 
@@ -810,7 +810,7 @@ class ReportingServiceTest {
     void publish_notReadyToPublish() {
         ReportIdRequest request = ReportIdRequest.builder().organisationId("org123").reportId("report123").build();
         ReportEntity entity = mock(ReportEntity.class);
-        when(reportRepository.findByOrganisationIdAndId("org123", "report123")).thenReturn(Optional.of(entity));
+        when(reportRepository.findByOrganisationIdAndIdForUpdate("org123", "report123")).thenReturn(Optional.of(entity));
         when(entity.isReadyToPublish()).thenReturn(false);
 
         Either<ProblemDetail, ReportResponseDto> result = reportingService.publish(request);
@@ -824,7 +824,7 @@ class ReportingServiceTest {
     void publish_alreadyApproved() {
         ReportIdRequest request = ReportIdRequest.builder().organisationId("org123").reportId("report123").build();
         ReportEntity entity = mock(ReportEntity.class);
-        when(reportRepository.findByOrganisationIdAndId("org123", "report123")).thenReturn(Optional.of(entity));
+        when(reportRepository.findByOrganisationIdAndIdForUpdate("org123", "report123")).thenReturn(Optional.of(entity));
         when(entity.isReadyToPublish()).thenReturn(true);
         when(entity.isLedgerDispatchApproved()).thenReturn(true);
 
@@ -841,7 +841,7 @@ class ReportingServiceTest {
         templateEntity.setReportStandard("IFRS");
         reportEntity.setReadyToPublish(true);
 
-        when(reportRepository.findByOrganisationIdAndId("org123", "abc")).thenReturn(Optional.of(reportEntity));
+        when(reportRepository.findByOrganisationIdAndIdForUpdate("org123", "abc")).thenReturn(Optional.of(reportEntity));
         when(authenticationUserService.getCurrentUser()).thenReturn("user@example.com");
         when(reportRepository.save(any(ReportEntity.class))).thenAnswer(invocation -> invocation.getArgument(0));
         when(reportMapper.toResponseDto(any(ReportEntity.class))).thenReturn(reportResponseDto);
@@ -861,7 +861,7 @@ class ReportingServiceTest {
         reportEntity.setReadyToPublish(true);
         ProblemDetail locked = ProblemDetail.forStatus(HttpStatus.CONFLICT);
         locked.setTitle("REPORT_LOCKED_FOR_ATTESTATION");
-        when(reportRepository.findByOrganisationIdAndId("org123", "abc")).thenReturn(Optional.of(reportEntity));
+        when(reportRepository.findByOrganisationIdAndIdForUpdate("org123", "abc")).thenReturn(Optional.of(reportEntity));
         when(reportPublishingLockGuard.checkNotLocked(any())).thenReturn(Optional.of(locked));
 
         Either<ProblemDetail, ReportResponseDto> result = reportingService.publish(request);
@@ -878,7 +878,7 @@ class ReportingServiceTest {
         reportEntity.setOrganisationId("org123");
         ProblemDetail required = ProblemDetail.forStatus(HttpStatus.CONFLICT);
         required.setTitle("REPORT_ATTESTATION_REQUIRED");
-        when(reportRepository.findByOrganisationIdAndId("org123", "abc")).thenReturn(Optional.of(reportEntity));
+        when(reportRepository.findByOrganisationIdAndIdForUpdate("org123", "abc")).thenReturn(Optional.of(reportEntity));
         when(reportAttestationPolicyGuard.checkPlainPublishAllowed("org123")).thenReturn(Optional.of(required));
 
         Either<ProblemDetail, ReportResponseDto> result = reportingService.publish(request);

@@ -451,6 +451,33 @@ class PublishingSetServiceTest {
     }
 
     @Test
+    void publishOnAnchor_readsTheSetOnlyUnderTheRowLock() {
+        // An unlocked first read would put a stale instance in the persistence context, which the later
+        // locked read hands back unchanged: a cancel or reject committed in between would be overwritten.
+        PreparedPublishingSet prepared = service.prepare(ORG, "REPORT", List.of("r1"), USER).get();
+        when(consumptionApi.validateAndConsume("cer-1", PublishingSetApi.TARGET_TYPE, prepared.setId(), USER))
+                .thenReturn(Either.right(new ConsumedAttestation("cer-1", "Eaid", prepared.root(), "Esaid", "1447", "7")));
+        org.mockito.Mockito.clearInvocations(setRepository);
+
+        assertThat(service.publishOnAnchor("cer-1", prepared.setId(), USER)).isEmpty();
+
+        verify(setRepository, never()).findById(anyString());
+        verify(setRepository, org.mockito.Mockito.atLeastOnce()).findByIdForUpdate(prepared.setId());
+    }
+
+    @Test
+    void publishOnAnchor_releasedSet_isNotSignedOrPublished() {
+        PreparedPublishingSet prepared = service.prepare(ORG, "REPORT", List.of("r1"), USER).get();
+        service.release(ORG, prepared.setId(), USER);
+
+        assertThat(service.publishOnAnchor("cer-1", prepared.setId(), USER)).get()
+                .extracting(ProblemDetail::getTitle).isEqualTo(PublishingSetProblems.PUBLISHING_SET_INVALID_STATE);
+        assertThat(sets.get(prepared.setId()).getState()).isEqualTo(PublishingSetState.RELEASED);
+        verify(consumptionApi, never()).validateAndConsume(anyString(), anyString(), anyString(), anyString());
+        assertThat(publishedBatches).isEmpty();
+    }
+
+    @Test
     void publishOnAnchor_alreadySigned_isANoOp() {
         PreparedPublishingSet prepared = service.prepare(ORG, "REPORT", List.of("r1"), USER).get();
         sets.get(prepared.setId()).setState(PublishingSetState.SIGNED);
