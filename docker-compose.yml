@@ -399,14 +399,20 @@ services:
     ports:
       - "${YACI_DEVNET_EXPOSED_PORT:-3001}:3001"
       - "8081:8080"
-    entrypoint: [ "/app/yaci-cli", "create-node", "--start" ]
+    entrypoint: 
+      - "/app/yaci-cli"
+      - "create-node"
+      # overwrite cluster data
+      # - "-o"
+      - "--start"
     healthcheck:
-      test: ["CMD", "curl", "-fsS", "http://localhost:8080/actuator/health"]
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8080/actuator/health && bash -c '</dev/tcp/localhost/3001'"]
       interval: 30s
       timeout: 10s
-      retries: 10
+      retries: 3
       start_period: 120s
     labels:
+      - "autoheal=true"
       - "traefik.enable=true"
       - "traefik.http.routers.yaci-bf-http.entrypoints=web"
       - "traefik.http.routers.yaci-bf-http.rule=host(`${YACI_BLOCKFROST_HOSTNAME:-yaci-blockfrost.example.com}`)"
@@ -446,6 +452,19 @@ services:
       options:
         max-size: "200k"
         max-file: "100"
+
+  autoheal:
+    profiles: [autoheal]
+    image: willfarrell/autoheal:1.2.0
+    restart: always
+    environment:
+      AUTOHEAL_CONTAINER_LABEL: autoheal
+      AUTOHEAL_INTERVAL: "30"
+      AUTOHEAL_DEFAULT_STOP_TIMEOUT: "10"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks:
+      - lob
 
   traefik:
     profiles: [traefik]
