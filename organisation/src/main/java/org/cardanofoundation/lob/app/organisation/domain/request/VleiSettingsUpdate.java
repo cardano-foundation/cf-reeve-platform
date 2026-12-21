@@ -16,7 +16,8 @@ import io.swagger.v3.oas.annotations.media.Schema;
 public class VleiSettingsUpdate {
 
     @Nullable
-    @Schema(example = "5493001KJTIIGC8Y1R12", description = "ISO 17442 LEI. Empty or null clears it.")
+    @Schema(example = "REEVETESTLEI00000052",
+            description = "ISO 17442 LEI. Empty or null clears it. The example is made up, for testing only.")
     private String lei;
 
 }

@@ -2007,6 +2007,2912 @@
       ]
     },
     {
+      "name": "Reporting",
+      "item": [
+        {
+          "name": "GET All Templates",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// expect 200 and response is an empty array",
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Response is an array\", function () {",
+                  "    pm.response.to.be.json;",
+                  "    pm.expect(pm.response.json().templates).to.be.an('array');",
+                  "});"
+                ],
+                "type": "text/javascript",
+                "packages": {},
+                "requests": {}
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/reporting/templates?organisationId={{orgId}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reporting",
+                "templates"
+              ],
+              "query": [
+                {
+                  "key": "organisationId",
+                  "value": "{{orgId}}"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST Create Template",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// expect 201 response",
+                  "pm.test(\"Status code is 201\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "",
+                  "// store in dummyTemplateId environment variable",
+                  "pm.test(\"Template ID is stored in environment variable\", function () {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.environment.set(\"dummyTemplateId\", jsonData.id);",
+                  "});"
+                ],
+                "type": "text/javascript",
+                "packages": {},
+                "requests": {}
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"organisationId\": \"{{orgId}}\",\n    \"name\": \"TestTemplate\",\n    \"description\": \"Description of the report\",\n    \"reportTemplateType\": \"CUSTOM\",\n    \"dataMode\": \"USER\",\n    \"reportStandard\": \"Not applicable\",\n    \"fields\": [\n        {\n            \"fieldName\": \"Field1\",\n            \"dateRange\": \"PERIOD\",\n            \"childFields\": [\n                {\n                    \"fieldName\": \"Field2\"\n                },\n                {\n                    \"fieldName\": \"Field3\",\n                    \"negated\": false\n                }\n            ]\n        },\n        {\n            \"fieldName\": \"Field3\",\n            \"negated\": false\n        }\n    ],\n    \"validationRules\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/reporting/templates",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reporting",
+                "templates"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET All Reports",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Response contains the list of reports\", function () {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.reports).to.be.an('array');",
+                  "});"
+                ],
+                "type": "text/javascript",
+                "packages": {}
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/reporting/reports?organisationId={{orgId}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reporting",
+                "reports"
+              ],
+              "query": [
+                {
+                  "key": "organisationId",
+                  "value": "{{orgId}}"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "PUT Update Template",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Template and field ids are stored in environment variables\", function () {",
+                  "    const body = pm.response.json();",
+                  "    const [parent, single] = body.fields;",
+                  "    pm.environment.set(\"dummyTemplateId\", body.id);",
+                  "    pm.environment.set(\"dummyParentFieldId\", parent.id);",
+                  "    pm.environment.set(\"dummyChildFieldId\", parent.childFields[0].id);",
+                  "    pm.environment.set(\"dummySingleFieldId\", single.id);",
+                  "});"
+                ],
+                "type": "text/javascript",
+                "packages": {}
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"id\": \"{{dummyTemplateId}}\",\n    \"organisationId\": \"{{orgId}}\",\n    \"name\": \"TestTemplate\",\n    \"description\": \"Description of the report\",\n    \"reportTemplateType\": \"CUSTOM\",\n    \"dataMode\": \"USER\",\n    \"reportStandard\": \"Not applicable\",\n    \"fields\": [\n        {\n            \"fieldName\": \"Field1\",\n            \"childFields\": [\n                {\n                    \"fieldName\": \"Field2\",\n                    \"negated\": false\n                }\n            ]\n        },\n        {\n            \"fieldName\": \"Field3\",\n            \"negated\": false\n        }\n    ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/reporting/templates",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reporting",
+                "templates"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST Create Dummy Report",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 201\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});"
+                ],
+                "type": "text/javascript",
+                "packages": {}
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"organisationId\": \"{{orgId}}\",\n    \"reportTemplateId\": \"{{dummyTemplateId}}\",\n    \"name\": \"TestReport\",\n    \"intervalType\": \"QUARTER\",\n    \"period\": 1,\n    \"year\": 2025,\n    \"dataMode\": \"USER\",\n    \"fields\": [\n        {\n            \"templateFieldId\": {{dummyParentFieldId}},\n            \"templateFieldName\": \"Field1\",\n            \"childFields\": [\n                {\n                    \"templateFieldId\": {{dummyChildFieldId}},\n                    \"templateFieldName\": \"Field2\",\n                    \"value\": 10\n                }\n            ]\n        },\n        {\n            \"templateFieldId\": {{dummySingleFieldId}},\n            \"templateFieldName\": \"Field3\",\n            \"value\": 5\n        }\n    ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/reporting/reports",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reporting",
+                "reports"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST Create Balance Sheet",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 201\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "",
+                  "pm.test(\"Template id and the report fields are stored in environment variables\", function () {",
+                  "    const template = pm.response.json();",
+                  "    const toReportField = field => ({",
+                  "        templateFieldId: field.id,",
+                  "        templateFieldName: field.fieldName,",
+                  "        ...(field.childFields ? { childFields: field.childFields.map(toReportField) } : { value: 0 })",
+                  "    });",
+                  "    pm.environment.set(\"balanceSheetTemplateId\", template.id);",
+                  "    pm.environment.set(\"balanceSheetReportFields\", JSON.stringify(template.fields.map(toReportField)));",
+                  "});"
+                ],
+                "type": "text/javascript",
+                "packages": {}
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"organisationId\": \"{{orgId}}\",\n    \"name\": \"Balance Sheet Manual\",\n    \"description\": \"This is a balance sheet\",\n    \"reportTemplateType\": \"BALANCE_SHEET\",\n    \"dataMode\": \"USER\",\n    \"reportStandard\": \"Not applicable\",\n    \"fields\": [\n        {\n            \"fieldName\": \"Assets\",\n            \"dateRange\": \"ACCUMULATED_START_TO_PERIOD_END\",\n            \"negated\": false,\n            \"childFields\": [\n                {\n                    \"fieldName\": \"Non Current Assets\",\n                    \"dateRange\": \"ACCUMULATED_START_TO_PERIOD_END\",\n                    \"negated\": false,\n                    \"childFields\": [\n                        {\n                            \"fieldName\": \"Tangible Assets\",\n                            \"dateRange\": \"ACCUMULATED_START_TO_PERIOD_END\",\n                            \"negated\": false\n                        },\n                        {\n                            \"fieldName\": \"Intangible Assets\",\n                            \"dateRange\": \"ACCUMULATED_START_TO_PERIOD_END\",\n                            \"negated\": false\n                        },\n                        {\n                            \"fieldName\": \"Investments\",\n                            \"dateRange\": \"ACCUMULATED_START_TO_PERIOD_END\",\n                            \"negated\": false\n                        },\n                        {\n                            \"fieldName\": \"Financial Assets\",\n                            \"dateRange\": \"ACCUMULATED_START_TO_PERIOD_END\",\n                            \"negated\": false\n                        }\n                    ]\n                },\n                {\n                    \"fieldName\": \"Current Assets\",\n                    \"dateRange\": \"ACCUMULATED_START_TO_PERIOD_END\",\n                    \"negated\": false,\n                    \"childFields\": [\n                        {\n                            \"fieldName\": \"Prepayments and other short term assets\",\n                            \"dateRange\": \"ACCUMULATED_START_TO_PERIOD_END\",\n                            \"negated\": false\n                        },\n                        {\n                            \"fieldName\": \"Other Receivables\",\n                            \"dateRange\": \"ACCUMULATED_START_TO_PERIOD_END\",\n                            \"negated\": false\n                        },\n                        {\n                            \"fieldName\": \"Crypto Assets\",\n                            \"dateRange\": \"ACCUMULATED_START_TO_PERIOD_END\",\n                            \"negated\": false\n                        },\n                        {\n                            \"fieldName\": \"Cash and Cash equivalents\",\n                            \"dateRange\": \"ACCUMULATED_START_TO_PERIOD_END\",\n                            \"negated\": false\n                        }\n                    ]\n                }\n            ]\n        },\n        {\n            \"fieldName\": \"Liabilities\",\n            \"dateRange\": \"ACCUMULATED_START_TO_PERIOD_END\",\n            \"negated\": false,\n            \"childFields\": [\n                {\n                    \"fieldName\": \"Non Current Liabilities\",\n                    \"dateRange\": \"ACCUMULATED_START_TO_PERIOD_END\",\n                    \"negated\": false,\n                    \"childFields\": [\n                        {\n                            \"fieldName\": \"Provisions\",\n                            \"dateRange\": \"ACCUMULATED_START_TO_PERIOD_END\",\n                            \"negated\": true\n                        }\n                    ]\n                },\n                {\n                    \"fieldName\": \"Current Liabilities\",\n                    \"dateRange\": \"ACCUMULATED_START_TO_PERIOD_END\",\n                    \"negated\": false,\n                    \"childFields\": [\n                        {\n                            \"fieldName\": \"Trade accounts payables\",\n                            \"dateRange\": \"ACCUMULATED_START_TO_PERIOD_END\",\n                            \"negated\": true\n                        },\n                        {\n                            \"fieldName\": \"Other short term Liabilities\",\n                            \"dateRange\": \"ACCUMULATED_START_TO_PERIOD_END\",\n                            \"negated\": true\n                        },\n                        {\n                            \"fieldName\": \"Accruals and short term provisions\",\n                            \"dateRange\": \"ACCUMULATED_START_TO_PERIOD_END\",\n                            \"negated\": true\n                        }\n                    ]\n                }\n            ]\n        },\n        {\n            \"fieldName\": \"Capital\",\n            \"dateRange\": \"ACCUMULATED_START_TO_PERIOD_END\",\n            \"negated\": false,\n            \"childFields\": [\n                {\n                    \"fieldName\": \"Capital\",\n                    \"dateRange\": \"ACCUMULATED_START_TO_PERIOD_END\",\n                    \"negated\": true\n                },\n                {\n                    \"fieldName\": \"Profit fort the year\",\n                    \"dateRange\": \"ACCUMULATED_YEAR_TO_PERIOD_END\",\n                    \"negated\": true\n                },\n                {\n                    \"fieldName\": \"Results carried forward\",\n                    \"dateRange\": \"ACCUMULATED_PREVIOUS_YEAR_TO_PREVIOUS_YEAR_END\",\n                    \"negated\": true\n                }\n            ]\n        }\n    ],\n    \"validationRules\": [\n        {\n            \"name\": \"Balanced\",\n            \"operator\": \"EQUAL\",\n            \"leftSideTerms\": [\n                {\n                    \"fieldName\": \"Assets\",\n                    \"operation\": \"ADD\"\n                }\n            ],\n            \"rightSideTerms\": [\n                {\n                    \"fieldName\": \"Liabilities\",\n                    \"operation\": \"ADD\"\n                },\n                {\n                    \"fieldName\": \"Capital\",\n                    \"operation\": \"ADD\"\n                }\n            ]\n        }\n    ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/reporting/templates",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reporting",
+                "templates"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST Create Income Statement",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// expect 201 response and store the id in an environment variable",
+                  "pm.test(\"Status code is 201\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "",
+                  "pm.test(\"Response body contains id\", function () {",
+                  "    pm.response.to.have.jsonBody('id');",
+                  "    pm.environment.set(\"incomeStatementTemplateId\", pm.response.json().id);",
+                  "});",
+                  ""
+                ],
+                "type": "text/javascript",
+                "packages": {},
+                "requests": {}
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"organisationId\": \"{{orgId}}\",\n    \"name\": \"Income Statement New\",\n    \"description\": \"This is an income statement\",\n    \"reportTemplateType\": \"INCOME_STATEMENT\",\n    \"dataMode\": \"SYSTEM\",\n    \"reportStandard\": \"Not applicable\",\n    \"fields\": [\n        {\n            \"fieldName\": \"Revenues\",\n            \"dateRange\": \"ACCUMULATED_YEAR_TO_PERIOD_END\",\n            \"negated\": true,\n            \"childFields\": [\n                {\n                    \"fieldName\": \"Building of long term provisions\",\n                    \"dateRange\": \"ACCUMULATED_YEAR_TO_PERIOD_END\",\n                    \"negated\": true,\n                    \"accounts\": [\n                        \"4101130100\",\n                        \"4101120100\",\n                        \"4100000100\",\n                        \"4101100100\",\n                        \"4101110100\",\n                        \"4101140100\",\n                        \"4101150100\"\n                    ]\n                }\n            ]\n        },\n        {\n            \"fieldName\": \"Cost of goods and services\",\n            \"dateRange\": \"ACCUMULATED_YEAR_TO_PERIOD_END\",\n            \"negated\": true,\n            \"childFields\": [\n                {\n                    \"fieldName\": \"External services\",\n                    \"dateRange\": \"ACCUMULATED_YEAR_TO_PERIOD_END\",\n                    \"negated\": true,\n                    \"accounts\": [\n                        \"5203100100\",\n                        \"5204120100\",\n                        \"5205140100\",\n                        \"5206110100\",\n                        \"4102120100\",\n                        \"5206120100\",\n                        \"5208110100\",\n                        \"5205100100\",\n                        \"4102100100\",\n                        \"4102130100\",\n                        \"5205150100\",\n                        \"5204130100\",\n                        \"5205110100\",\n                        \"5208120100\",\n                        \"5207100100\",\n                        \"5207110100\",\n                        \"4102140100\",\n                        \"5205170100\",\n                        \"5204100100\",\n                        \"5205160100\",\n                        \"5204150100\",\n                        \"5205120100\",\n                        \"5206100100\",\n                        \"5205130100\",\n                        \"5207120100\",\n                        \"5204110100\",\n                        \"5205180100\",\n                        \"4102150100\",\n                        \"4102110100\",\n                        \"5208100100\"\n                    ]\n                }\n            ]\n        },\n        {\n            \"fieldName\": \"Operating Expenses\",\n            \"dateRange\": \"ACCUMULATED_YEAR_TO_PERIOD_END\",\n            \"negated\": true,\n            \"childFields\": [\n                {\n                    \"fieldName\": \"Personnel Expenses\",\n                    \"dateRange\": \"ACCUMULATED_YEAR_TO_PERIOD_END\",\n                    \"negated\": true,\n                    \"accounts\": [\n                        \"6311120100\",\n                        \"6310100100\",\n                        \"6311170100\",\n                        \"6310230100\",\n                        \"6310150100\",\n                        \"6312140100\",\n                        \"6312430100\",\n                        \"6311130100\",\n                        \"6312450100\",\n                        \"6312190100\",\n                        \"6311110100\",\n                        \"6311180100\",\n                        \"6309100100\",\n                        \"6310220100\",\n                        \"6312150100\",\n                        \"6310160100\",\n                        \"6310250100\",\n                        \"6310130100\",\n                        \"6312420100\",\n                        \"6311140100\",\n                        \"6312160100\",\n                        \"6310170100\",\n                        \"6310210100\",\n                        \"6312460100\",\n                        \"6311100100\",\n                        \"6312120100\",\n                        \"6310120100\",\n                        \"6312110100\",\n                        \"6312470100\",\n                        \"6310180100\",\n                        \"6312170100\",\n                        \"6312410100\",\n                        \"6311150100\",\n                        \"6312130100\",\n                        \"6312400100\",\n                        \"6311160100\",\n                        \"6310240100\",\n                        \"6310140100\",\n                        \"6310110100\",\n                        \"6312100100\",\n                        \"6312121100\",\n                        \"6311210100\",\n                        \"6312180100\",\n                        \"6310190100\",\n                        \"6312440100\"\n                    ]\n                },\n                {\n                    \"fieldName\": \"General and administrative expenses\",\n                    \"dateRange\": \"ACCUMULATED_YEAR_TO_PERIOD_END\",\n                    \"negated\": true,\n                    \"accounts\": [\n                        \"6313160100\",\n                        \"6314130100\",\n                        \"6317140100\",\n                        \"6317150100\",\n                        \"6316130100\",\n                        \"6314140100\",\n                        \"6313120100\",\n                        \"6317100100\",\n                        \"6316170100\",\n                        \"6318120100\",\n                        \"6313100100\",\n                        \"6317110100\",\n                        \"6317160100\",\n                        \"6315170100\",\n                        \"6314100100\",\n                        \"6315160100\",\n                        \"6313130100\",\n                        \"6314150100\",\n                        \"6316180100\",\n                        \"6313000100\",\n                        \"6316140100\",\n                        \"6316100100\",\n                        \"6317120100\",\n                        \"6314110100\",\n                        \"6316190100\",\n                        \"6318100100\",\n                        \"6313140100\",\n                        \"6314160100\",\n                        \"6316150100\",\n                        \"6314120100\",\n                        \"6315140100\",\n                        \"6313150100\",\n                        \"6316110100\",\n                        \"6317130100\",\n                        \"6318110100\",\n                        \"6316120100\",\n                        \"6313110100\",\n                        \"6316160100\"\n                    ]\n                },\n                {\n                    \"fieldName\": \"Depreciation and impairment losses on tangible assets\",\n                    \"dateRange\": \"ACCUMULATED_YEAR_TO_PERIOD_END\",\n                    \"negated\": true,\n                    \"accounts\": [\n                        \"6319100100\",\n                        \"6319110100\",\n                        \"6319120100\",\n                        \"6319130100\"\n                    ]\n                },\n                {\n                    \"fieldName\": \"Amortization on intangible assets\",\n                    \"dateRange\": \"ACCUMULATED_YEAR_TO_PERIOD_END\",\n                    \"negated\": true,\n                    \"accounts\": [\n                        \"6319140100\"\n                    ]\n                },\n                {\n                    \"fieldName\": \"Rent expenses\",\n                    \"dateRange\": \"ACCUMULATED_YEAR_TO_PERIOD_END\",\n                    \"negated\": true,\n                    \"accounts\": [\n                        \"6315130100\",\n                        \"6315150100\",\n                        \"6315110100\",\n                        \"6315120100\",\n                        \"6315100100\"\n                    ]\n                }\n            ]\n        },\n        {\n            \"fieldName\": \"Financial Income\",\n            \"dateRange\": \"ACCUMULATED_YEAR_TO_PERIOD_END\",\n            \"negated\": true,\n            \"childFields\": [\n                {\n                    \"fieldName\": \"Financial Revenues\",\n                    \"dateRange\": \"ACCUMULATED_YEAR_TO_PERIOD_END\",\n                    \"negated\": true,\n                    \"accounts\": [\n                        \"6421260100\",\n                        \"6421200100\",\n                        \"6421270100\",\n                        \"6421250100\",\n                        \"6421100100\",\n                        \"6421240100\",\n                        \"6421220100\",\n                        \"6421230100\",\n                        \"6421120100\",\n                        \"6421180100\",\n                        \"6421160100\",\n                        \"6421170100\"\n                    ]\n                },\n                {\n                    \"fieldName\": \"Financial Expenses\",\n                    \"dateRange\": \"ACCUMULATED_YEAR_TO_PERIOD_END\",\n                    \"negated\": true,\n                    \"accounts\": [\n                        \"6420120100\",\n                        \"6422110100\",\n                        \"6420190100\",\n                        \"6420170100\",\n                        \"Unrealized\",\n                        \"6420150100\",\n                        \"6420151100\",\n                        \"6422120100\",\n                        \"6420200100\",\n                        \"6420110100\",\n                        \"6420220100\",\n                        \"6422100100\",\n                        \"6420130100\",\n                        \"6420160100\",\n                        \"6422150100\",\n                        \"6420180100\",\n                        \"6422130100\",\n                        \"6420210100\",\n                        \"6420140100\",\n                        \"6421310100\",\n                        \"6420100100\"\n                    ]\n                },\n                {\n                    \"fieldName\": \"Realised Gains on Sale of Cryptocurrencies\",\n                    \"dateRange\": \"ACCUMULATED_YEAR_TO_PERIOD_END\",\n                    \"negated\": true,\n                    \"accounts\": [\n                        \"6421130100\",\n                        \"6421150100\"\n                    ]\n                },\n                {\n                    \"fieldName\": \"Staking Rewards income\",\n                    \"dateRange\": \"ACCUMULATED_YEAR_TO_PERIOD_END\",\n                    \"negated\": true,\n                    \"accounts\": [\n                        \"6421110100\"\n                    ]\n                },\n                {\n                    \"fieldName\": \"Net Income options sale\",\n                    \"dateRange\": \"ACCUMULATED_YEAR_TO_PERIOD_END\",\n                    \"negated\": true,\n                    \"accounts\": [\n                        \"6421140100\"\n                    ]\n                }\n            ]\n        },\n        {\n            \"fieldName\": \"Extraordninary income\",\n            \"dateRange\": \"ACCUMULATED_YEAR_TO_PERIOD_END\",\n            \"negated\": true,\n            \"childFields\": [\n                {\n                    \"fieldName\": \"Extraprdinary Expenses\",\n                    \"dateRange\": \"ACCUMULATED_YEAR_TO_PERIOD_END\",\n                    \"negated\": true,\n                    \"accounts\": [\n                        \"6422140100\"\n                    ]\n                }\n            ]\n        },\n        {\n            \"fieldName\": \"Tax Expenses\",\n            \"dateRange\": \"ACCUMULATED_YEAR_TO_PERIOD_END\",\n            \"negated\": true,\n            \"childFields\": [\n                {\n                    \"fieldName\": \"Direct Taxes\",\n                    \"dateRange\": \"ACCUMULATED_YEAR_TO_PERIOD_END\",\n                    \"negated\": true,\n                    \"accounts\": [\n                        \"6423110100\",\n                        \"6423100100\"\n                    ]\n                }\n            ]\n        },\n        {\n            \"fieldName\": \"Profit for the year\",\n            \"dateRange\": \"ACCUMULATED_YEAR_TO_PERIOD_END\",\n            \"negated\": true,\n            \"accounts\": [\n                \"6421140100\"\n            ]\n        }\n    ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/reporting/templates",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reporting",
+                "templates"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST Create Balance Sheet Report",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// expect 201 response and field reportTemplate id to be equal to balanceSheetTemplateId",
+                  "pm.test(\"Check if response status is 201\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "",
+                  "// field reportTemplateId to be equal to env balanceSheetTemplateId",
+                  "pm.test(\"Check if reportTemplateId is equal to balanceSheetTemplateId\", function () {",
+                  "    pm.expect(pm.response.json().reportTemplateId).to.eql(pm.environment.get(\"balanceSheetTemplateId\"));",
+                  "});",
+                  "",
+                  "// export dataMode to be USER",
+                  "pm.test(\"Check if dataMode is equal to USER\", function () {",
+                  "    pm.expect(pm.response.json().dataMode).to.eql(\"USER\");",
+                  "});",
+                  "",
+                  "// store id in environment variable balanceSheetReportId",
+                  "pm.environment.set(\"balanceSheetReportId\", pm.response.json().id);"
+                ],
+                "type": "text/javascript",
+                "packages": {},
+                "requests": {}
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"organisationId\": \"{{orgId}}\",\n    \"reportTemplateId\": \"{{balanceSheetTemplateId}}\",\n    \"name\": \"TestReport\",\n    \"intervalType\": \"QUARTER\",\n    \"period\": 1,\n    \"year\": 2025,\n    \"dataMode\": \"USER\",\n    \"fields\": {{balanceSheetReportFields}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/reporting/reports",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reporting",
+                "reports"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST Publish Report",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"organisationId\": \"{{orgId}}\",\n    \"reportId\": \"{{balanceSheetReportId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/reporting/reports/publish",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reporting",
+                "reports",
+                "publish"
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 201\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});"
+                ],
+                "type": "text/javascript",
+                "packages": {}
+              }
+            }
+          ]
+        },
+        {
+          "name": "DELETE Report",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// expect 400 response",
+                  "pm.test(\"Status code is 400\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "",
+                  "// expect title to be Report Already Published",
+                  "pm.test(\"Response title is 'REPORT_ALREADY_PUBLISHED'\", function () {",
+                  "    pm.expect(pm.response.json().title).to.eql(\"REPORT_ALREADY_PUBLISHED\");",
+                  "});"
+                ],
+                "type": "text/javascript",
+                "packages": {},
+                "requests": {}
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/reporting/reports/{{balanceSheetReportId}}?organisationId={{orgId}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reporting",
+                "reports",
+                "{{balanceSheetReportId}}"
+              ],
+              "query": [
+                {
+                  "key": "organisationId",
+                  "value": "{{orgId}}"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "DELETE Report Template",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 400\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "",
+                  "pm.test(\"Problem title is TEMPLATE_IN_USE\", function () {",
+                  "    pm.expect(pm.response.json().title).to.eql(\"TEMPLATE_IN_USE\");",
+                  "});"
+                ],
+                "type": "text/javascript",
+                "packages": {}
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/reporting/templates/{{balanceSheetTemplateId}}?organisationId={{orgId}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reporting",
+                "templates",
+                "{{balanceSheetTemplateId}}"
+              ],
+              "query": [
+                {
+                  "key": "organisationId",
+                  "value": "{{orgId}}"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST Generate Report",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// expect response 200",
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "// expect reportTEmplateId to be incomeStatementTemplateId env variable",
+                  "pm.test(\"Report Template ID is correct\", function () {",
+                  "    pm.expect(pm.response.json().reportTemplateId).to.eql(pm.environment.get(\"incomeStatementTemplateId\"));",
+                  "});"
+                ],
+                "type": "text/javascript",
+                "packages": {},
+                "requests": {}
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded",
+                "type": "string",
+                "disabled": true
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"organisationId\": \"{{orgId}}\",\n  \"reportTemplateId\": \"{{incomeStatementTemplateId}}\",\n  \"intervalType\": \"YEAR\",\n  \"year\": 2025,\n  \"period\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/reporting/reports/generate",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reporting",
+                "reports",
+                "generate"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST Create Template CSV",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "organisationId",
+                  "value": "75f95560c1d883ee7628993da5adf725a5d97a13929fd4f477be0faf5020ca94",
+                  "type": "text"
+                },
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": "docs/examples/reporting/report_template_example.csv"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/reporting/templates",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reporting",
+                "templates"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST Create Report CSV",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "organisationId",
+                  "value": "75f95560c1d883ee7628993da5adf725a5d97a13929fd4f477be0faf5020ca94",
+                  "type": "text"
+                },
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": "docs/examples/reporting/report_example.csv"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/reporting/reports",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reporting",
+                "reports"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Report attestation",
+      "item": [
+        {
+          "name": "GET vLEI Settings",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"LEI, if any, is kept to be restored at the end\", function () {",
+                  "    const body = pm.response.json();",
+                  "    pm.environment.set(\"originalLei\", body.lei || \"\");",
+                  "});"
+                ],
+                "type": "text/javascript",
+                "packages": {}
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/organisations/{{orgId}}/vlei-settings",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "organisations",
+                "{{orgId}}",
+                "vlei-settings"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET Signing Policy",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Policy is returned and kept, to be restored at the end\", function () {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.module).to.eql(\"REPORT\");",
+                  "    pm.expect(body.requiredSignatures).to.be.at.least(1);",
+                  "    pm.expect([\"OPTIONAL\", \"MANDATORY\"]).to.include(body.attestationMode);",
+                  "    pm.environment.set(\"originalRequiredSignatures\", body.requiredSignatures);",
+                  "    pm.environment.set(\"originalAttestationMode\", body.attestationMode);",
+                  "});"
+                ],
+                "type": "text/javascript",
+                "packages": {}
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/reporting/reports/attested-publish/signing-policy?organisationId={{orgId}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reporting",
+                "reports",
+                "attested-publish",
+                "signing-policy"
+              ],
+              "query": [
+                {
+                  "key": "organisationId",
+                  "value": "{{orgId}}"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "PUT Signing Policy - Optional",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Policy is optional with one signature\", function () {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.requiredSignatures).to.eql(1);",
+                  "    pm.expect(body.attestationMode).to.eql(\"OPTIONAL\");",
+                  "});"
+                ],
+                "type": "text/javascript",
+                "packages": {}
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"organisationId\": \"{{orgId}}\",\n    \"requiredSignatures\": 1,\n    \"attestationMode\": \"OPTIONAL\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/reporting/reports/attested-publish/signing-policy",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reporting",
+                "reports",
+                "attested-publish",
+                "signing-policy"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "PUT vLEI Settings - Invalid LEI",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 400\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "",
+                  "pm.test(\"Problem title is INVALID_LEI\", function () {",
+                  "    pm.expect(pm.response.json().title).to.eql(\"INVALID_LEI\");",
+                  "});"
+                ],
+                "type": "text/javascript",
+                "packages": {}
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"lei\": \"REEVETESTLEI00000053\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/organisations/{{orgId}}/vlei-settings",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "organisations",
+                "{{orgId}}",
+                "vlei-settings"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "PUT vLEI Settings - Clear LEI",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"LEI is cleared\", function () {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body).to.not.have.property(\"lei\");",
+                  "});"
+                ],
+                "type": "text/javascript",
+                "packages": {}
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"lei\": null\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/organisations/{{orgId}}/vlei-settings",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "organisations",
+                "{{orgId}}",
+                "vlei-settings"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "PUT Signing Policy - Mandatory Without LEI",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 409\", function () {",
+                  "    pm.response.to.have.status(409);",
+                  "});",
+                  "",
+                  "pm.test(\"Problem title is VLEI_NOT_CONFIGURED\", function () {",
+                  "    pm.expect(pm.response.json().title).to.eql(\"VLEI_NOT_CONFIGURED\");",
+                  "});"
+                ],
+                "type": "text/javascript",
+                "packages": {}
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"organisationId\": \"{{orgId}}\",\n    \"requiredSignatures\": 1,\n    \"attestationMode\": \"MANDATORY\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/reporting/reports/attested-publish/signing-policy",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reporting",
+                "reports",
+                "attested-publish",
+                "signing-policy"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "PUT vLEI Settings",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"LEI is saved in upper case without spaces\", function () {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.lei).to.eql(\"REEVETESTLEI00000052\");",
+                  "});"
+                ],
+                "type": "text/javascript",
+                "packages": {}
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"lei\": \" reevetestlei00000052 \"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/organisations/{{orgId}}/vlei-settings",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "organisations",
+                "{{orgId}}",
+                "vlei-settings"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "PUT Signing Policy - Too Few Signatures",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 400\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});"
+                ],
+                "type": "text/javascript",
+                "packages": {}
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"organisationId\": \"{{orgId}}\",\n    \"requiredSignatures\": 0,\n    \"attestationMode\": \"OPTIONAL\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/reporting/reports/attested-publish/signing-policy",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reporting",
+                "reports",
+                "attested-publish",
+                "signing-policy"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "PUT Signing Policy - Mandatory",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Attestation is mandatory with two signatures\", function () {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.requiredSignatures).to.eql(2);",
+                  "    pm.expect(body.attestationMode).to.eql(\"MANDATORY\");",
+                  "    pm.expect(body.vleiConfigured).to.eql(true);",
+                  "});"
+                ],
+                "type": "text/javascript",
+                "packages": {}
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"organisationId\": \"{{orgId}}\",\n    \"requiredSignatures\": 2,\n    \"attestationMode\": \"MANDATORY\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/reporting/reports/attested-publish/signing-policy",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reporting",
+                "reports",
+                "attested-publish",
+                "signing-policy"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST Create Template To Attest",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 201\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "",
+                  "pm.test(\"Template and field ids are stored in environment variables\", function () {",
+                  "    const body = pm.response.json();",
+                  "    pm.environment.set(\"attestTemplateId\", body.id);",
+                  "    pm.environment.set(\"attestFieldId\", body.fields[0].id);",
+                  "});"
+                ],
+                "type": "text/javascript",
+                "packages": {}
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"organisationId\": \"{{orgId}}\",\n    \"name\": \"Attestation Template\",\n    \"description\": \"Report template for the attestation requests\",\n    \"reportTemplateType\": \"CUSTOM\",\n    \"dataMode\": \"USER\",\n    \"reportStandard\": \"Not applicable\",\n    \"fields\": [\n        {\n            \"fieldName\": \"Amount\",\n            \"dateRange\": \"PERIOD\"\n        }\n    ],\n    \"validationRules\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/reporting/templates",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reporting",
+                "templates"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST Create Report To Attest",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 201\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "",
+                  "pm.test(\"Report is ready to publish\", function () {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.isReadyToPublish).to.eql(true);",
+                  "    pm.environment.set(\"attestReportId\", body.id);",
+                  "});"
+                ],
+                "type": "text/javascript",
+                "packages": {}
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"organisationId\": \"{{orgId}}\",\n    \"reportTemplateId\": \"{{attestTemplateId}}\",\n    \"name\": \"Attestation Report\",\n    \"intervalType\": \"QUARTER\",\n    \"period\": 2,\n    \"year\": 2025,\n    \"dataMode\": \"USER\",\n    \"fields\": [\n        {\n            \"templateFieldId\": {{attestFieldId}},\n            \"templateFieldName\": \"Amount\",\n            \"value\": 10\n        }\n    ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/reporting/reports",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reporting",
+                "reports"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST Publish Report - Attestation Required",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 409\", function () {",
+                  "    pm.response.to.have.status(409);",
+                  "});",
+                  "",
+                  "pm.test(\"Problem title is REPORT_ATTESTATION_REQUIRED\", function () {",
+                  "    pm.expect(pm.response.json().title).to.eql(\"REPORT_ATTESTATION_REQUIRED\");",
+                  "});"
+                ],
+                "type": "text/javascript",
+                "packages": {}
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"organisationId\": \"{{orgId}}\",\n    \"reportId\": \"{{attestReportId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/reporting/reports/publish",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reporting",
+                "reports",
+                "publish"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST Prepare",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 201\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "",
+                  "pm.test(\"Report is locked in a set that waits for two signatures\", function () {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.state).to.eql(\"PREPARED\");",
+                  "    pm.expect(body.recordIds).to.eql([pm.environment.get(\"attestReportId\")]);",
+                  "    pm.expect(body.requiredSignatures).to.eql(2);",
+                  "    pm.expect(body.signatures).to.eql([]);",
+                  "    pm.expect(body.root).to.be.a('string').that.is.not.empty;",
+                  "    pm.environment.set(\"publishingSetId\", body.setId);",
+                  "});"
+                ],
+                "type": "text/javascript",
+                "packages": {}
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"organisationId\": \"{{orgId}}\",\n    \"reportId\": \"{{attestReportId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/reporting/reports/attested-publish/prepare",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reporting",
+                "reports",
+                "attested-publish",
+                "prepare"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST Prepare - Same Set Is Resumed",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 201\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "",
+                  "pm.test(\"The same set is returned\", function () {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.setId).to.eql(pm.environment.get(\"publishingSetId\"));",
+                  "});"
+                ],
+                "type": "text/javascript",
+                "packages": {}
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"organisationId\": \"{{orgId}}\",\n    \"reportId\": \"{{attestReportId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/reporting/reports/attested-publish/prepare",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reporting",
+                "reports",
+                "attested-publish",
+                "prepare"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST Prepare - Unknown Report",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 404\", function () {",
+                  "    pm.response.to.have.status(404);",
+                  "});",
+                  "",
+                  "pm.test(\"Problem title is REPORT_NOT_FOUND\", function () {",
+                  "    pm.expect(pm.response.json().title).to.eql(\"REPORT_NOT_FOUND\");",
+                  "});"
+                ],
+                "type": "text/javascript",
+                "packages": {}
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"organisationId\": \"{{orgId}}\",\n    \"reportId\": \"unknown\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/reporting/reports/attested-publish/prepare",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reporting",
+                "reports",
+                "attested-publish",
+                "prepare"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET Publishing Set",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Set is prepared and not rejected\", function () {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.state).to.eql(\"PREPARED\");",
+                  "    pm.expect(body).to.not.have.property(\"rejectedBy\");",
+                  "    pm.expect(body).to.not.have.property(\"rejectedByName\");",
+                  "});"
+                ],
+                "type": "text/javascript",
+                "packages": {}
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/reporting/reports/attested-publish/{{publishingSetId}}?organisationId={{orgId}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reporting",
+                "reports",
+                "attested-publish",
+                "{{publishingSetId}}"
+              ],
+              "query": [
+                {
+                  "key": "organisationId",
+                  "value": "{{orgId}}"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET Publishing Set - Unknown",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 404\", function () {",
+                  "    pm.response.to.have.status(404);",
+                  "});",
+                  "",
+                  "pm.test(\"Problem title is PUBLISHING_SET_NOT_FOUND\", function () {",
+                  "    pm.expect(pm.response.json().title).to.eql(\"PUBLISHING_SET_NOT_FOUND\");",
+                  "});"
+                ],
+                "type": "text/javascript",
+                "packages": {}
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/reporting/reports/attested-publish/unknown?organisationId={{orgId}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reporting",
+                "reports",
+                "attested-publish",
+                "unknown"
+              ],
+              "query": [
+                {
+                  "key": "organisationId",
+                  "value": "{{orgId}}"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET Pending Signatures",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"The creator does not see their own set as pending\", function () {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body).to.be.an('array');",
+                  "    pm.expect(body.map(set => set.setId)).to.not.include(pm.environment.get(\"publishingSetId\"));",
+                  "});"
+                ],
+                "type": "text/javascript",
+                "packages": {}
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/reporting/reports/attested-publish/pending-signatures?organisationId={{orgId}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reporting",
+                "reports",
+                "attested-publish",
+                "pending-signatures"
+              ],
+              "query": [
+                {
+                  "key": "organisationId",
+                  "value": "{{orgId}}"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST Reject - Creator Cannot Reject",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 422\", function () {",
+                  "    pm.response.to.have.status(422);",
+                  "});",
+                  "",
+                  "pm.test(\"Problem title is PUBLISHING_SET_INVALID_STATE\", function () {",
+                  "    pm.expect(pm.response.json().title).to.eql(\"PUBLISHING_SET_INVALID_STATE\");",
+                  "});"
+                ],
+                "type": "text/javascript",
+                "packages": {}
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"organisationId\": \"{{orgId}}\",\n    \"publishingSetId\": \"{{publishingSetId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/reporting/reports/attested-publish/reject",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reporting",
+                "reports",
+                "attested-publish",
+                "reject"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET KERI Identity",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Identity link status is returned\", function () {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.linked).to.be.a('boolean');",
+                  "});"
+                ],
+                "type": "text/javascript",
+                "packages": {}
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/keri-attestation/identity?organisationId={{orgId}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "keri-attestation",
+                "identity"
+              ],
+              "query": [
+                {
+                  "key": "organisationId",
+                  "value": "{{orgId}}"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST Create Ceremony",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 201\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "",
+                  "pm.test(\"Ceremony starts without errors\", function () {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body).to.not.have.property(\"errorTitle\");",
+                  "    pm.expect(body).to.not.have.property(\"credentialInvalidSince\");",
+                  "    pm.environment.set(\"ceremonyId\", body.id);",
+                  "});"
+                ],
+                "type": "text/javascript",
+                "packages": {}
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"targetType\": \"PUBLISHING_SET\",\n    \"targetId\": \"{{publishingSetId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/keri-attestation/organisations/{{orgId}}/ceremonies",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "keri-attestation",
+                "organisations",
+                "{{orgId}}",
+                "ceremonies"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET Ceremony",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"The ceremony is returned\", function () {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.id).to.eql(pm.environment.get(\"ceremonyId\"));",
+                  "});"
+                ],
+                "type": "text/javascript",
+                "packages": {}
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/keri-attestation/organisations/{{orgId}}/ceremonies/{{ceremonyId}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "keri-attestation",
+                "organisations",
+                "{{orgId}}",
+                "ceremonies",
+                "{{ceremonyId}}"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET Ceremony - Unknown",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 404\", function () {",
+                  "    pm.response.to.have.status(404);",
+                  "});",
+                  "",
+                  "pm.test(\"Problem title is CEREMONY_NOT_FOUND\", function () {",
+                  "    pm.expect(pm.response.json().title).to.eql(\"CEREMONY_NOT_FOUND\");",
+                  "});"
+                ],
+                "type": "text/javascript",
+                "packages": {}
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/keri-attestation/organisations/{{orgId}}/ceremonies/unknown",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "keri-attestation",
+                "organisations",
+                "{{orgId}}",
+                "ceremonies",
+                "unknown"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST Attested Publish - Not Signed",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 409\", function () {",
+                  "    pm.response.to.have.status(409);",
+                  "});",
+                  "",
+                  "pm.test(\"Problem title is CEREMONY_INVALID_STATE\", function () {",
+                  "    pm.expect(pm.response.json().title).to.eql(\"CEREMONY_INVALID_STATE\");",
+                  "});"
+                ],
+                "type": "text/javascript",
+                "packages": {}
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"organisationId\": \"{{orgId}}\",\n    \"reportId\": \"{{attestReportId}}\",\n    \"publishingSetId\": \"{{publishingSetId}}\",\n    \"attestationCeremonyId\": \"{{ceremonyId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/reporting/reports/attested-publish/publish",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reporting",
+                "reports",
+                "attested-publish",
+                "publish"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST Retry Broadcast - Nothing Failed",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 409\", function () {",
+                  "    pm.response.to.have.status(409);",
+                  "});",
+                  "",
+                  "pm.test(\"Problem title is REPORT_BROADCAST_NOT_FAILED\", function () {",
+                  "    pm.expect(pm.response.json().title).to.eql(\"REPORT_BROADCAST_NOT_FAILED\");",
+                  "});"
+                ],
+                "type": "text/javascript",
+                "packages": {}
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"organisationId\": \"{{orgId}}\",\n    \"reportId\": \"{{attestReportId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/reporting/reports/attested-publish/retry-broadcast",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reporting",
+                "reports",
+                "attested-publish",
+                "retry-broadcast"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST Release",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Set is released\", function () {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.state).to.eql(\"RELEASED\");",
+                  "});"
+                ],
+                "type": "text/javascript",
+                "packages": {}
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"organisationId\": \"{{orgId}}\",\n    \"publishingSetId\": \"{{publishingSetId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/reporting/reports/attested-publish/release",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reporting",
+                "reports",
+                "attested-publish",
+                "release"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "DELETE Attestation Report",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 204\", function () {",
+                  "    pm.response.to.have.status(204);",
+                  "});"
+                ],
+                "type": "text/javascript",
+                "packages": {}
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/reporting/reports/{{attestReportId}}?organisationId={{orgId}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reporting",
+                "reports",
+                "{{attestReportId}}"
+              ],
+              "query": [
+                {
+                  "key": "organisationId",
+                  "value": "{{orgId}}"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "DELETE Attestation Template",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 204\", function () {",
+                  "    pm.response.to.have.status(204);",
+                  "});"
+                ],
+                "type": "text/javascript",
+                "packages": {}
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/reporting/templates/{{attestTemplateId}}?organisationId={{orgId}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reporting",
+                "templates",
+                "{{attestTemplateId}}"
+              ],
+              "query": [
+                {
+                  "key": "organisationId",
+                  "value": "{{orgId}}"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "PUT Signing Policy - Restore",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ],
+                "type": "text/javascript",
+                "packages": {}
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"organisationId\": \"{{orgId}}\",\n    \"requiredSignatures\": {{originalRequiredSignatures}},\n    \"attestationMode\": \"{{originalAttestationMode}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/reporting/reports/attested-publish/signing-policy",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reporting",
+                "reports",
+                "attested-publish",
+                "signing-policy"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "PUT vLEI Settings - Restore",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ],
+                "type": "text/javascript",
+                "packages": {}
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"lei\": \"{{originalLei}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/organisations/{{orgId}}/vlei-settings",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "organisations",
+                "{{orgId}}",
+                "vlei-settings"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Funding",
+      "item": [
+        {
+          "name": "GET All Projects",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ],
+                "type": "text/javascript",
+                "packages": {}
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/funding/projects?organisationId={{orgId}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "funding",
+                "projects"
+              ],
+              "query": [
+                {
+                  "key": "organisationId",
+                  "value": "{{orgId}}"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST Create Project",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 201\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "",
+                  "pm.test(\"Project id is stored in an environment variable\", function () {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.proId).to.eql(\"POSTMAN-1\");",
+                  "    pm.environment.set(\"dummyProject\", body.projectId);",
+                  "});"
+                ],
+                "type": "text/javascript",
+                "packages": {}
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"organisationId\": \"{{orgId}}\",\n    \"fundingId\": \"GRANT-2025-001\",\n    \"proId\": \"POSTMAN-1\",\n    \"projectTitle\": \"Postman Project\",\n    \"totalAmount\": 100,\n    \"currency\": \"USD\",\n    \"milestones\": [\n        {\n            \"milestoneTitle\": \"Milestone 1\",\n            \"milestoneAmount\": 100,\n            \"currency\": \"USD\",\n            \"milestoneDate\": \"2025-06-30\"\n        }\n    ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/funding/projects",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "funding",
+                "projects"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "PUT Update Project",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Total amount is updated\", function () {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(Number(body.totalAmount)).to.eql(200);",
+                  "});"
+                ],
+                "type": "text/javascript",
+                "packages": {}
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"organisationId\": \"{{orgId}}\",\n    \"fundingId\": \"GRANT-2025-001\",\n    \"proId\": \"POSTMAN-1\",\n    \"projectTitle\": \"Postman Project\",\n    \"totalAmount\": 200,\n    \"currency\": \"USD\",\n    \"milestones\": [\n        {\n            \"milestoneTitle\": \"Milestone 1\",\n            \"milestoneAmount\": 200,\n            \"currency\": \"USD\",\n            \"milestoneDate\": \"2025-06-30\"\n        }\n    ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/funding/projects/{{dummyProject}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "funding",
+                "projects",
+                "{{dummyProject}}"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET specific project",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"The project is returned\", function () {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.projectId).to.eql(pm.environment.get(\"dummyProject\"));",
+                  "});"
+                ],
+                "type": "text/javascript",
+                "packages": {}
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/funding/projects/{{dummyProject}}?organisationId={{orgId}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "funding",
+                "projects",
+                "{{dummyProject}}"
+              ],
+              "query": [
+                {
+                  "key": "organisationId",
+                  "value": "{{orgId}}"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST Create Spending Event",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 201\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "",
+                  "pm.test(\"Event is a draft and its id is stored\", function () {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.status).to.eql(\"DRAFT\");",
+                  "    pm.environment.set(\"dummySpendingEvent\", body.eventId);",
+                  "});"
+                ],
+                "type": "text/javascript",
+                "packages": {}
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"organisationId\": \"{{orgId}}\",\n    \"eventType\": \"FUNDING\",\n    \"fundingId\": \"GRANT-2025-001\",\n    \"fundingHash\": \"18939000123\",\n    \"fundingEntity\": \"Test entity\",\n    \"currencyRcy\": \"USD\",\n    \"eventDate\": \"2025-06-30\",\n    \"amountRcy\": 50,\n    \"allocations\": [\n        {\n            \"proId\": \"POSTMAN-1\",\n            \"projectTitle\": \"Postman Project\",\n            \"milestones\": [\n                {\n                    \"milestone\": {\n                        \"milestoneTitle\": \"Milestone 1\"\n                    },\n                    \"allocatedAmount\": 50\n                }\n            ]\n        }\n    ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/funding/events",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "funding",
+                "events"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET all spending events",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ],
+                "type": "text/javascript",
+                "packages": {}
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/funding/projects/{{dummyProject}}/events?organisationId={{orgId}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "funding",
+                "projects",
+                "{{dummyProject}}",
+                "events"
+              ],
+              "query": [
+                {
+                  "key": "organisationId",
+                  "value": "{{orgId}}"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET spending event",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"The event is returned\", function () {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.eventId).to.eql(pm.environment.get(\"dummySpendingEvent\"));",
+                  "});"
+                ],
+                "type": "text/javascript",
+                "packages": {}
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/funding/events/{{dummySpendingEvent}}?organisationId={{orgId}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "funding",
+                "events",
+                "{{dummySpendingEvent}}"
+              ],
+              "query": [
+                {
+                  "key": "organisationId",
+                  "value": "{{orgId}}"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST publish spending event",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ],
+                "type": "text/javascript",
+                "packages": {}
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/funding/events/{{dummySpendingEvent}}/publish?organisationId={{orgId}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "funding",
+                "events",
+                "{{dummySpendingEvent}}",
+                "publish"
+              ],
+              "query": [
+                {
+                  "key": "organisationId",
+                  "value": "{{orgId}}"
+                }
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
       "name": "Transactions",
       "item": [
         {
@@ -2704,1139 +5610,6 @@
                 "batches",
                 "reprocess",
                 "{{batchId}}"
-              ]
-            }
-          },
-          "response": []
-        }
-      ]
-    },
-    {
-      "name": "Reporting",
-      "item": [
-        {
-          "name": "GET All Templates",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "exec": [
-                  "// expect 200 and response is an empty array",
-                  "pm.test(\"Status code is 200\", function () {",
-                  "    pm.response.to.have.status(200);",
-                  "});",
-                  "",
-                  "pm.test(\"Response is an array\", function () {",
-                  "    pm.response.to.be.json;",
-                  "    pm.expect(pm.response.json().templates).to.be.an('array');",
-                  "});"
-                ],
-                "type": "text/javascript",
-                "packages": {},
-                "requests": {}
-              }
-            }
-          ],
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{access_token}}",
-                "type": "text"
-              }
-            ],
-            "url": {
-              "raw": "{{base_url}}/api/v1/reporting/templates?organisationId={{orgId}}",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "api",
-                "v1",
-                "reporting",
-                "templates"
-              ],
-              "query": [
-                {
-                  "key": "organisationId",
-                  "value": "{{orgId}}"
-                }
-              ]
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "POST Create Template",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "exec": [
-                  "// expect 201 response",
-                  "pm.test(\"Status code is 201\", function () {",
-                  "    pm.response.to.have.status(201);",
-                  "});",
-                  "",
-                  "// store in dummyTemplateId environment variable",
-                  "pm.test(\"Template ID is stored in environment variable\", function () {",
-                  "    var jsonData = pm.response.json();",
-                  "    pm.environment.set(\"dummyTemplateId\", jsonData.id);",
-                  "});"
-                ],
-                "type": "text/javascript",
-                "packages": {},
-                "requests": {}
-              }
-            }
-          ],
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{access_token}}",
-                "type": "text"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n    \"organisationId\": \"{{orgId}}\",\n    \"name\": \"TestTemplate\",\n    \"description\": \"Description of the report\",\n    \"reportTemplateType\": \"CUSTOM\",\n    \"dataMode\": \"USER\",\n    \"fields\": [\n        {\n            \"fieldName\": \"Field1\",\n            \"dateRange\": \"PERIOD\",\n            \"childFields\": [\n                {\n                    \"fieldName\": \"Field2\"\n                },\n                {\n                    \"fieldName\": \"Field3\",\n                    \"negated\": false\n                }\n            ]\n        },\n        {\n            \"fieldName\": \"Field3\",\n            \"negated\": false\n        }\n    ],\n    \"validationRules\": [\n    ]\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            },
-            "url": {
-              "raw": "{{base_url}}/api/v1/reporting/templates",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "api",
-                "v1",
-                "reporting",
-                "templates"
-              ]
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "GET All Reports",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "exec": [
-                  "// expect 200 and response is an empty array",
-                  "pm.test(\"Status code is 200\", function () {",
-                  "    pm.response.to.have.status(200);",
-                  "});",
-                  "",
-                  "pm.test(\"Response is an array\", function () {",
-                  "    pm.response.to.be.json;",
-                  "    pm.expect(pm.response.json()).to.be.an('array');",
-                  "});"
-                ],
-                "type": "text/javascript",
-                "packages": {},
-                "requests": {}
-              }
-            }
-          ],
-          "request": {
-            "auth": {
-              "type": "noauth"
-            },
-            "method": "GET",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{access_token}}",
-                "type": "text"
-              }
-            ],
-            "url": {
-              "raw": "{{base_url}}/api/v1/reporting/reports?organisationId={{orgId}}",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "api",
-                "v1",
-                "reporting",
-                "reports"
-              ],
-              "query": [
-                {
-                  "key": "organisationId",
-                  "value": "{{orgId}}"
-                }
-              ]
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "PUT Update Template",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "exec": [
-                  "// expect 200 response",
-                  "pm.test(\"Status code is 200\", function () {",
-                  "    pm.response.to.have.status(200);",
-                  "});",
-                  "",
-                  "// store in dummyTemplateId environment variable",
-                  "pm.test(\"Template ID is stored in environment variable\", function () {",
-                  "    var jsonData = pm.response.json();",
-                  "    pm.environment.set(\"dummyTemplateId\", jsonData.id);",
-                  "});"
-                ],
-                "type": "text/javascript",
-                "packages": {},
-                "requests": {}
-              }
-            }
-          ],
-          "request": {
-            "method": "PUT",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{access_token}}",
-                "type": "text"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n    \"id\": \"{{dummyTemplateId}}\",\n    \"organisationId\": \"{{orgId}}\",\n    \"name\": \"TestTemplate\",\n    \"description\": \"Description of the report\",\n    \"reportTemplateType\": \"CUSTOM\",\n    \"dataMode\": \"USER\",\n    \"fields\": [\n        {\n            \"fieldName\": \"Field1\",\n            \"childFields\": [\n                {\n                    \"fieldName\": \"Field2\",\n                    \"accumulated\": true,\n                    \"accumulatedYearly\": false,\n                    \"accumulatedPreviousYear\": false,\n                    \"negated\": false\n                }\n            ]\n        },\n        {\n            \"fieldName\": \"Field3\",\n            \"accumulated\": true,\n            \"accumulatedYearly\": false,\n            \"accumulatedPreviousYear\": false,\n            \"negated\": false\n        }\n    ]\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            },
-            "url": {
-              "raw": "{{base_url}}/api/v1/reporting/templates",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "api",
-                "v1",
-                "reporting",
-                "templates"
-              ]
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "POST Create Dummy Report",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "exec": [
-                  ""
-                ],
-                "type": "text/javascript",
-                "packages": {},
-                "requests": {}
-              }
-            }
-          ],
-          "request": {
-            "auth": {
-              "type": "noauth"
-            },
-            "method": "POST",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{access_token}}",
-                "type": "text"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n    \"organisationId\": \"{{orgId}}\",\n    \"reportTemplateId\": \"{{dummyTemplateId}}\",\n    \"name\": \"TestReport\",\n    \"intervalType\": \"QUARTER\",\n    \"period\": 1,\n    \"year\": 2025,\n    \"dataMode\": \"USER\",\n    \"fields\": [\n        {\n            \"templateFieldId\": 1,\n            \"childFields\": [\n                {\n                    \"templateFieldId\": 2,\n                    \"value\": 10\n                },\n                {\n                    \"templateFieldId\": 3,\n                    \"value\": 15\n                }\n            ]\n        },\n        {\n            \"templateFieldId\": 4,\n            \"value\": 5\n        }\n    ]\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            },
-            "url": {
-              "raw": "{{base_url}}/api/v1/reporting/reports",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "api",
-                "v1",
-                "reporting",
-                "reports"
-              ]
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "POST Create Balance Sheet",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "exec": [
-                  "// expect 201 response and store the id in an environment variable",
-                  "pm.test(\"Status code is 201\", function () {",
-                  "    pm.response.to.have.status(201);",
-                  "});",
-                  "",
-                  "pm.test(\"Response body contains id\", function () {",
-                  "    pm.response.to.have.jsonBody('id');",
-                  "    pm.environment.set(\"balanceSheetTemplateId\", pm.response.json().id);",
-                  "});",
-                  ""
-                ],
-                "type": "text/javascript",
-                "packages": {},
-                "requests": {}
-              }
-            }
-          ],
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{access_token}}",
-                "type": "text"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n    \"organisationId\": \"{{orgId}}\",\n    \"name\": \"Balance Sheet Manual\",\n    \"description\": \"This is a balance sheet\",\n    \"reportTemplateType\": \"BALANCE_SHEET\",\n    \"dataMode\": \"USER\",\n    \"fields\": [\n        {\n            \"fieldName\": \"Assets\",\n            \"dateRange\": \"ACCUMULATED_START_TO_PERIOD_END\",\n            \"negated\": false,\n            \"childFields\": [\n                {\n                    \"fieldName\": \"Non Current Assets\",\n                    \"dateRange\": \"ACCUMULATED_START_TO_PERIOD_END\",\n                    \"negated\": false,\n                    \"childFields\": [\n                        {\n                            \"fieldName\": \"Tangible Assets\",\n                            \"dateRange\": \"ACCUMULATED_START_TO_PERIOD_END\",\n                            \"negated\": false\n                        },\n                        {\n                            \"fieldName\": \"Intangible Assets\",\n                            \"dateRange\": \"ACCUMULATED_START_TO_PERIOD_END\",\n                            \"negated\": false\n                        },\n                        {\n                            \"fieldName\": \"Investments\",\n                            \"dateRange\": \"ACCUMULATED_START_TO_PERIOD_END\",\n                            \"negated\": false\n                        },\n                        {\n                            \"fieldName\": \"Financial Assets\",\n                            \"dateRange\": \"ACCUMULATED_START_TO_PERIOD_END\",\n                            \"negated\": false\n                        }\n                    ]\n                },\n                {\n                    \"fieldName\": \"Current Assets\",\n                    \"dateRange\": \"ACCUMULATED_START_TO_PERIOD_END\",\n                    \"negated\": false,\n                    \"childFields\": [\n                        {\n                            \"fieldName\": \"Prepayments and other short term assets\",\n                            \"dateRange\": \"ACCUMULATED_START_TO_PERIOD_END\",\n                            \"negated\": false\n                        },\n                        {\n                            \"fieldName\": \"Other Receivables\",\n                            \"dateRange\": \"ACCUMULATED_START_TO_PERIOD_END\",\n                            \"negated\": false\n                        },\n                        {\n                            \"fieldName\": \"Crypto Assets\",\n                            \"dateRange\": \"ACCUMULATED_START_TO_PERIOD_END\",\n                            \"negated\": false\n                        },\n                        {\n                            \"fieldName\": \"Cash and Cash equivalents\",\n                            \"dateRange\": \"ACCUMULATED_START_TO_PERIOD_END\",\n                            \"negated\": false\n                        }\n                    ]\n                }\n            ]\n        },\n        {\n            \"fieldName\": \"Liabilities\",\n            \"dateRange\": \"ACCUMULATED_START_TO_PERIOD_END\",\n            \"negated\": false,\n            \"childFields\": [\n                {\n                    \"fieldName\": \"Non Current Liabilities\",\n                    \"dateRange\": \"ACCUMULATED_START_TO_PERIOD_END\",\n                    \"negated\": false,\n                    \"childFields\": [\n                        {\n                            \"fieldName\": \"Provisions\",\n                            \"dateRange\": \"ACCUMULATED_START_TO_PERIOD_END\",\n                            \"negated\": true\n                        }\n                    ]\n                },\n                {\n                    \"fieldName\": \"Current Liabilities\",\n                    \"dateRange\": \"ACCUMULATED_START_TO_PERIOD_END\",\n                    \"negated\": false,\n                    \"childFields\": [\n                        {\n                            \"fieldName\": \"Trade accounts payables\",\n                            \"dateRange\": \"ACCUMULATED_START_TO_PERIOD_END\",\n                            \"negated\": true\n                        },\n                        {\n                            \"fieldName\": \"Other short term Liabilities\",\n                            \"dateRange\": \"ACCUMULATED_START_TO_PERIOD_END\",\n                            \"negated\": true\n                        },\n                        {\n                            \"fieldName\": \"Accruals and short term provisions\",\n                            \"dateRange\": \"ACCUMULATED_START_TO_PERIOD_END\",\n                            \"negated\": true\n                        }\n                    ]\n                }\n            ]\n        },\n        {\n            \"fieldName\": \"Capital\",\n            \"dateRange\": \"ACCUMULATED_START_TO_PERIOD_END\",\n            \"negated\": false,\n            \"childFields\": [\n                {\n                    \"fieldName\": \"Capital\",\n                    \"dateRange\": \"ACCUMULATED_START_TO_PERIOD_END\",\n                    \"negated\": true\n                },\n                {\n                    \"fieldName\": \"Profit fort the year\",\n                    \"dateRange\": \"ACCUMULATED_YEAR_TO_PERIOD_END\",\n                    \"negated\": true\n                },\n                {\n                    \"fieldName\": \"Results carried forward\",\n                    \"dateRange\": \"ACCUMULATED_PREVIOUS_YEAR_TO_PREVIOUS_YEAR_END\",\n                    \"negated\": true\n                }\n            ]\n        }\n    ],\n    \"validationRules\": [\n        {\n            \"name\": \"Balanced\",\n            \"operator\": \"EQUAL\",\n            \"leftSideTerms\": [\n                {\n                    \"fieldName\": \"Assets\",\n                    \"operation\": \"ADD\"\n                }\n            ],\n            \"rightSideTerms\": [\n                {\n                    \"fieldName\": \"Liabilities\",\n                    \"operation\": \"ADD\"\n                },\n                {\n                    \"fieldName\": \"Capital\",\n                    \"operation\": \"ADD\"\n                }\n            ]\n        }\n    ]\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            },
-            "url": {
-              "raw": "{{base_url}}/api/v1/reporting/templates",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "api",
-                "v1",
-                "reporting",
-                "templates"
-              ]
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "POST Create Income Statement",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "exec": [
-                  "// expect 201 response and store the id in an environment variable",
-                  "pm.test(\"Status code is 201\", function () {",
-                  "    pm.response.to.have.status(201);",
-                  "});",
-                  "",
-                  "pm.test(\"Response body contains id\", function () {",
-                  "    pm.response.to.have.jsonBody('id');",
-                  "    pm.environment.set(\"incomeStatementTemplateId\", pm.response.json().id);",
-                  "});",
-                  ""
-                ],
-                "type": "text/javascript",
-                "packages": {},
-                "requests": {}
-              }
-            }
-          ],
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{access_token}}",
-                "type": "text"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n    \"organisationId\": \"{{orgId}}\",\n    \"name\": \"Income Statement New\",\n    \"description\": \"This is an income statement\",\n    \"reportTemplateType\": \"INCOME_STATEMENT\",\n    \"dataMode\": \"SYSTEM\",\n    \"fields\": [\n        {\n            \"fieldName\": \"Revenues\",\n            \"dateRange\": \"ACCUMULATED_YEAR_TO_PERIOD_END\",\n            \"negated\": true,\n            \"childFields\": [\n                {\n                    \"fieldName\": \"Building of long term provisions\",\n                    \"dateRange\": \"ACCUMULATED_YEAR_TO_PERIOD_END\",\n                    \"negated\": true,\n                    \"mappingAccounts\": [\n                        \"4101130100\",\n                        \"4101120100\",\n                        \"4100000100\",\n                        \"4101100100\",\n                        \"4101110100\",\n                        \"4101140100\",\n                        \"4101150100\"\n                    ]\n                }\n            ]\n        },\n        {\n            \"fieldName\": \"Cost of goods and services\",\n            \"dateRange\": \"ACCUMULATED_YEAR_TO_PERIOD_END\",\n            \"negated\": true,\n            \"childFields\": [\n                {\n                    \"fieldName\": \"External services\",\n                    \"dateRange\": \"ACCUMULATED_YEAR_TO_PERIOD_END\",\n                    \"negated\": true,\n                    \"mappingAccounts\": [\n                        \"5203100100\",\n                        \"5204120100\",\n                        \"5205140100\",\n                        \"5206110100\",\n                        \"4102120100\",\n                        \"5206120100\",\n                        \"5208110100\",\n                        \"5205100100\",\n                        \"4102100100\",\n                        \"4102130100\",\n                        \"5205150100\",\n                        \"5204130100\",\n                        \"5205110100\",\n                        \"5208120100\",\n                        \"5207100100\",\n                        \"5207110100\",\n                        \"4102140100\",\n                        \"5205170100\",\n                        \"5204100100\",\n                        \"5205160100\",\n                        \"5204150100\",\n                        \"5205120100\",\n                        \"5206100100\",\n                        \"5205130100\",\n                        \"5207120100\",\n                        \"5204110100\",\n                        \"5205180100\",\n                        \"4102150100\",\n                        \"4102110100\",\n                        \"5208100100\"\n                    ]\n                }\n            ]\n        },\n        {\n            \"fieldName\": \"Operating Expenses\",\n            \"dateRange\": \"ACCUMULATED_YEAR_TO_PERIOD_END\",\n            \"negated\": true,\n            \"childFields\": [\n                {\n                    \"fieldName\": \"Personnel Expenses\",\n                    \"dateRange\": \"ACCUMULATED_YEAR_TO_PERIOD_END\",\n                    \"negated\": true,\n                    \"mappingAccounts\": [\n                        \"6311120100\",\n                        \"6310100100\",\n                        \"6311170100\",\n                        \"6310230100\",\n                        \"6310150100\",\n                        \"6312140100\",\n                        \"6312430100\",\n                        \"6311130100\",\n                        \"6312450100\",\n                        \"6312190100\",\n                        \"6311110100\",\n                        \"6311180100\",\n                        \"6309100100\",\n                        \"6310220100\",\n                        \"6312150100\",\n                        \"6310160100\",\n                        \"6310250100\",\n                        \"6310130100\",\n                        \"6312420100\",\n                        \"6311140100\",\n                        \"6312160100\",\n                        \"6310170100\",\n                        \"6310210100\",\n                        \"6312460100\",\n                        \"6311100100\",\n                        \"6312120100\",\n                        \"6310120100\",\n                        \"6312110100\",\n                        \"6312470100\",\n                        \"6310180100\",\n                        \"6312170100\",\n                        \"6312410100\",\n                        \"6311150100\",\n                        \"6312130100\",\n                        \"6312400100\",\n                        \"6311160100\",\n                        \"6310240100\",\n                        \"6310140100\",\n                        \"6310110100\",\n                        \"6312100100\",\n                        \"6312121100\",\n                        \"6311210100\",\n                        \"6312180100\",\n                        \"6310190100\",\n                        \"6312440100\"\n                    ]\n                },\n                {\n                    \"fieldName\": \"General and administrative expenses\",\n                    \"dateRange\": \"ACCUMULATED_YEAR_TO_PERIOD_END\",\n                    \"negated\": true,\n                    \"mappingAccounts\": [\n                        \"6313160100\",\n                        \"6314130100\",\n                        \"6317140100\",\n                        \"6317150100\",\n                        \"6316130100\",\n                        \"6314140100\",\n                        \"6313120100\",\n                        \"6317100100\",\n                        \"6316170100\",\n                        \"6318120100\",\n                        \"6313100100\",\n                        \"6317110100\",\n                        \"6317160100\",\n                        \"6315170100\",\n                        \"6314100100\",\n                        \"6315160100\",\n                        \"6313130100\",\n                        \"6314150100\",\n                        \"6316180100\",\n                        \"6313000100\",\n                        \"6316140100\",\n                        \"6316100100\",\n                        \"6317120100\",\n                        \"6314110100\",\n                        \"6316190100\",\n                        \"6318100100\",\n                        \"6313140100\",\n                        \"6314160100\",\n                        \"6316150100\",\n                        \"6314120100\",\n                        \"6315140100\",\n                        \"6313150100\",\n                        \"6316110100\",\n                        \"6317130100\",\n                        \"6318110100\",\n                        \"6316120100\",\n                        \"6313110100\",\n                        \"6316160100\"\n                    ]\n                },\n                {\n                    \"fieldName\": \"Depreciation and impairment losses on tangible assets\",\n                    \"dateRange\": \"ACCUMULATED_YEAR_TO_PERIOD_END\",\n                    \"negated\": true,\n                    \"mappingAccounts\": [\n                        \"6319100100\",\n                        \"6319110100\",\n                        \"6319120100\",\n                        \"6319130100\"\n                    ]\n                },\n                {\n                    \"fieldName\": \"Amortization on intangible assets\",\n                    \"dateRange\": \"ACCUMULATED_YEAR_TO_PERIOD_END\",\n                    \"negated\": true,\n                    \"mappingAccounts\": [\n                        \"6319140100\"\n                    ]\n                },\n                {\n                    \"fieldName\": \"Rent expenses\",\n                    \"dateRange\": \"ACCUMULATED_YEAR_TO_PERIOD_END\",\n                    \"negated\": true,\n                    \"mappingAccounts\": [\n                        \"6315130100\",\n                        \"6315150100\",\n                        \"6315110100\",\n                        \"6315120100\",\n                        \"6315100100\"\n                    ]\n                }\n            ]\n        },\n        {\n            \"fieldName\": \"Financial Income\",\n            \"dateRange\": \"ACCUMULATED_YEAR_TO_PERIOD_END\",\n            \"negated\": true,\n            \"childFields\": [\n                {\n                    \"fieldName\": \"Financial Revenues\",\n                    \"dateRange\": \"ACCUMULATED_YEAR_TO_PERIOD_END\",\n                    \"negated\": true,\n                    \"mappingAccounts\": [\n                        \"6421260100\",\n                        \"6421200100\",\n                        \"6421270100\",\n                        \"6421250100\",\n                        \"6421100100\",\n                        \"6421240100\",\n                        \"6421220100\",\n                        \"6421230100\",\n                        \"6421120100\",\n                        \"6421180100\",\n                        \"6421160100\",\n                        \"6421170100\"\n                    ]\n                },\n                {\n                    \"fieldName\": \"Financial Expenses\",\n                    \"dateRange\": \"ACCUMULATED_YEAR_TO_PERIOD_END\",\n                    \"negated\": true,\n                    \"mappingAccounts\": [\n                        \"6420120100\",\n                        \"6422110100\",\n                        \"6420190100\",\n                        \"6420170100\",\n                        \"Unrealized\",\n                        \"6420150100\",\n                        \"6420151100\",\n                        \"6422120100\",\n                        \"6420200100\",\n                        \"6420110100\",\n                        \"6420220100\",\n                        \"6422100100\",\n                        \"6420130100\",\n                        \"6420160100\",\n                        \"6422150100\",\n                        \"6420180100\",\n                        \"6422130100\",\n                        \"6420210100\",\n                        \"6420140100\",\n                        \"6421310100\",\n                        \"6420100100\"\n                    ]\n                },\n                {\n                    \"fieldName\": \"Realised Gains on Sale of Cryptocurrencies\",\n                    \"dateRange\": \"ACCUMULATED_YEAR_TO_PERIOD_END\",\n                    \"negated\": true,\n                    \"mappingAccounts\": [\n                        \"6421130100\",\n                        \"6421150100\"\n                    ]\n                },\n                {\n                    \"fieldName\": \"Staking Rewards income\",\n                    \"dateRange\": \"ACCUMULATED_YEAR_TO_PERIOD_END\",\n                    \"negated\": true,\n                    \"mappingAccounts\": [\n                        \"6421110100\"\n                    ]\n                },\n                {\n                    \"fieldName\": \"Net Income options sale\",\n                    \"dateRange\": \"ACCUMULATED_YEAR_TO_PERIOD_END\",\n                    \"negated\": true,\n                    \"mappingAccounts\": [\n                        \"6421140100\"\n                    ]\n                }\n            ]\n        },\n        {\n            \"fieldName\": \"Extraordninary income\",\n            \"dateRange\": \"ACCUMULATED_YEAR_TO_PERIOD_END\",\n            \"negated\": true,\n            \"childFields\": [\n                {\n                    \"fieldName\": \"Extraprdinary Expenses\",\n                    \"dateRange\": \"ACCUMULATED_YEAR_TO_PERIOD_END\",\n                    \"negated\": true,\n                    \"mappingAccounts\": [\n                        \"6422140100\"\n                    ]\n                }\n            ]\n        },\n        {\n            \"fieldName\": \"Tax Expenses\",\n            \"dateRange\": \"ACCUMULATED_YEAR_TO_PERIOD_END\",\n            \"negated\": true,\n            \"childFields\": [\n                {\n                    \"id\": 42,\n                    \"fieldName\": \"Direct Taxes\",\n                    \"dateRange\": \"ACCUMULATED_YEAR_TO_PERIOD_END\",\n                    \"negated\": true,\n                    \"mappingAccounts\": [\n                        \"6423110100\",\n                        \"6423100100\"\n                    ]\n                }\n            ]\n        },\n        {\n            \"fieldName\": \"Profit for the year\",\n            \"dateRange\": \"ACCUMULATED_YEAR_TO_PERIOD_END\",\n            \"negated\": true,\n            \"mappingAccounts\": [\n                \"6421140100\"\n            ]\n        }\n    ]\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            },
-            "url": {
-              "raw": "{{base_url}}/api/v1/reporting/templates",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "api",
-                "v1",
-                "reporting",
-                "templates"
-              ]
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "POST Create Balance Sheet Report",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "exec": [
-                  "// expect 201 response and field reportTemplate id to be equal to balanceSheetTemplateId",
-                  "pm.test(\"Check if response status is 201\", function () {",
-                  "    pm.response.to.have.status(201);",
-                  "});",
-                  "",
-                  "// field reportTemplateId to be equal to env balanceSheetTemplateId",
-                  "pm.test(\"Check if reportTemplateId is equal to balanceSheetTemplateId\", function () {",
-                  "    pm.expect(pm.response.json().reportTemplateId).to.eql(pm.environment.get(\"balanceSheetTemplateId\"));",
-                  "});",
-                  "",
-                  "// export dataMode to be SYSTEM",
-                  "pm.test(\"Check if dataMode is equal to SYSTEM\", function () {",
-                  "    pm.expect(pm.response.json().dataMode).to.eql(\"SYSTEM\");",
-                  "});",
-                  "",
-                  "// store id in environment variable balanceSheetReportId",
-                  "pm.environment.set(\"balanceSheetReportId\", pm.response.json().id);"
-                ],
-                "type": "text/javascript",
-                "packages": {},
-                "requests": {}
-              }
-            }
-          ],
-          "request": {
-            "auth": {
-              "type": "noauth"
-            },
-            "method": "POST",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{access_token}}",
-                "type": "text"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n    \"organisationId\": \"{{orgId}}\",\n    \"reportTemplateId\": \"{{balanceSheetTemplateId}}\",\n    \"name\": \"TestReport\",\n    \"intervalType\": \"QUARTER\",\n    \"period\": 1,\n    \"year\": 2025,\n    \"dataMode\": \"SYSTEM\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            },
-            "url": {
-              "raw": "{{base_url}}/api/v1/reporting/reports",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "api",
-                "v1",
-                "reporting",
-                "reports"
-              ]
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "POST Publish Report",
-          "request": {
-            "auth": {
-              "type": "noauth"
-            },
-            "method": "POST",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{access_token}}",
-                "type": "text"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n    \"organisationId\": \"{{orgId}}\",\n    \"reportId\": \"{{balanceSheetReportId}}\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            },
-            "url": {
-              "raw": "{{base_url}}/api/v1/reporting/reports/publish",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "api",
-                "v1",
-                "reporting",
-                "reports",
-                "publish"
-              ]
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "DELETE Report",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "exec": [
-                  "// expect 400 response",
-                  "pm.test(\"Status code is 400\", function () {",
-                  "    pm.response.to.have.status(400);",
-                  "});",
-                  "",
-                  "// expect title to be Report Already Published",
-                  "pm.test(\"Response title is 'REPORT_ALREADY_PUBLISHED'\", function () {",
-                  "    pm.expect(pm.response.json().title).to.eql(\"REPORT_ALREADY_PUBLISHED\");",
-                  "});"
-                ],
-                "type": "text/javascript",
-                "packages": {},
-                "requests": {}
-              }
-            }
-          ],
-          "request": {
-            "method": "DELETE",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{access_token}}",
-                "type": "text"
-              }
-            ],
-            "url": {
-              "raw": "{{base_url}}/api/v1/reporting/reports/{{balanceSheetReportId}}",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "api",
-                "v1",
-                "reporting",
-                "reports",
-                "{{balanceSheetReportId}}"
-              ]
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "DELETE Report Template",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "exec": [
-                  "// expect 400 response",
-                  "pm.test(\"Status code is 400\", function () {",
-                  "    pm.response.to.have.status(400);",
-                  "});",
-                  "",
-                  "// expect title to be Report Already Published",
-                  "pm.test(\"Response title is 'REPORT_ALREADY_PUBLISHED'\", function () {",
-                  "    pm.expect(pm.response.json().title).to.eql(\"REPORT_ALREADY_PUBLISHED\");",
-                  "});"
-                ],
-                "type": "text/javascript",
-                "packages": {},
-                "requests": {}
-              }
-            }
-          ],
-          "request": {
-            "method": "DELETE",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{access_token}}",
-                "type": "text"
-              }
-            ],
-            "url": {
-              "raw": "{{base_url}}/api/v1/reporting/templates/{{dummyTemplateId}}",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "api",
-                "v1",
-                "reporting",
-                "templates",
-                "{{dummyTemplateId}}"
-              ]
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "POST Generate Report",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "exec": [
-                  "// expect response 200",
-                  "pm.test(\"Status code is 200\", function () {",
-                  "    pm.response.to.have.status(200);",
-                  "});",
-                  "",
-                  "// expect reportTEmplateId to be incomeStatementTemplateId env variable",
-                  "pm.test(\"Report Template ID is correct\", function () {",
-                  "    pm.expect(pm.response.json().reportTemplateId).to.eql(pm.environment.get(\"incomeStatementTemplateId\"));",
-                  "});"
-                ],
-                "type": "text/javascript",
-                "packages": {},
-                "requests": {}
-              }
-            }
-          ],
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/x-www-form-urlencoded",
-                "type": "string",
-                "disabled": true
-              },
-              {
-                "key": "Authorization",
-                "value": "Bearer {{access_token}}",
-                "type": "text"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"organisationId\": \"{{orgId}}\",\n  \"reportTemplateId\": \"{{incomeStatementTemplateId}}\",\n  \"intervalType\": \"YEAR\",\n  \"year\": 2025,\n  \"period\": 1\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            },
-            "url": {
-              "raw": "{{base_url}}/api/v1/reporting/reports/generate",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "api",
-                "v1",
-                "reporting",
-                "reports",
-                "generate"
-              ]
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "POST Create Template CSV",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{access_token}}",
-                "type": "text"
-              }
-            ],
-            "body": {
-              "mode": "formdata",
-              "formdata": [
-                {
-                  "key": "organisationId",
-                  "value": "75f95560c1d883ee7628993da5adf725a5d97a13929fd4f477be0faf5020ca94",
-                  "type": "text"
-                },
-                {
-                  "key": "file",
-                  "type": "file",
-                  "src": "/Users/thkammer/Documents/dev/cardano/java/cf-reeve-platform/docs/examples/reporting/report_template_example.csv"
-                }
-              ]
-            },
-            "url": {
-              "raw": "{{base_url}}/api/v1/reporting/templates",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "api",
-                "v1",
-                "reporting",
-                "templates"
-              ]
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "POST Create Report CSV",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{access_token}}",
-                "type": "text"
-              }
-            ],
-            "body": {
-              "mode": "formdata",
-              "formdata": [
-                {
-                  "key": "organisationId",
-                  "value": "75f95560c1d883ee7628993da5adf725a5d97a13929fd4f477be0faf5020ca94",
-                  "type": "text"
-                },
-                {
-                  "key": "file",
-                  "type": "file",
-                  "src": "/Users/thkammer/Documents/dev/cardano/java/cf-reeve-platform/docs/examples/reporting/report_example.csv"
-                }
-              ]
-            },
-            "url": {
-              "raw": "{{base_url}}/api/v1/reporting/reports",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "api",
-                "v1",
-                "reporting",
-                "reports"
-              ]
-            }
-          },
-          "response": []
-        }
-      ]
-    },
-    {
-      "name": "Funding",
-      "item": [
-        {
-          "name": "GET All Projects",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "exec": [
-                  ""
-                ],
-                "type": "text/javascript",
-                "packages": {},
-                "requests": {}
-              }
-            }
-          ],
-          "protocolProfileBehavior": {
-            "disableBodyPruning": true
-          },
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{access_token}}",
-                "type": "text"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            },
-            "url": {
-              "raw": "{{base_url}}/api/v1/funding/projects?organisationId={{orgId}}",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "api",
-                "v1",
-                "funding",
-                "projects"
-              ],
-              "query": [
-                {
-                  "key": "organisationId",
-                  "value": "{{orgId}}"
-                }
-              ]
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "POST Create Project",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "exec": [
-                  "// store in dummyTemplateId environment variable",
-                  "pm.test(\"Template ID is stored in environment variable\", function () {",
-                  "    var jsonData = pm.response.json();",
-                  "    pm.environment.set(\"dummyProject\", jsonData.projectId);",
-                  "});"
-                ],
-                "type": "text/javascript",
-                "packages": {},
-                "requests": {}
-              }
-            }
-          ],
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{access_token}}",
-                "type": "text"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"organisationId\": \"75f95560c1d883ee7628993da5adf725a5d97a13929fd4f477be0faf5020ca94\",\n  \"fundingId\": \"GRANT-2025-001\",\n  \"projectId\": \"projectId\",\n  \"projectTitle\": \"projectTitle\",\n  \"totalAmount\": 100,\n  \"currency\": \"USD\",\n  \"milestones\": [{\n    \"milestoneId\": \"milestone1\",\n    \"milestoneTitle\": \"title\",\n    \"milestoneAmount\": 200,\n    \"currency\": \"USD\",\n    \"milestoneDate\": \"2025-06-30\"\n  }\n  ]\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            },
-            "url": {
-              "raw": "{{base_url}}/api/v1/funding/projects",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "api",
-                "v1",
-                "funding",
-                "projects"
-              ]
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "PUT Update Project",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "exec": [
-                  ""
-                ],
-                "type": "text/javascript",
-                "packages": {},
-                "requests": {}
-              }
-            }
-          ],
-          "request": {
-            "method": "PUT",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{access_token}}",
-                "type": "text"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n    \"activityTitle\": \"Project AB-2\",\n    \"expectedTotalAmount\": 200000,\n    \"currency\": \"USD\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            },
-            "url": {
-              "raw": "{{base_url}}/api/v1/spending/projects/{{dummyProject}}",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "api",
-                "v1",
-                "spending",
-                "projects",
-                "{{dummyProject}}"
-              ]
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "POST Get specific project",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "exec": [
-                  ""
-                ],
-                "type": "text/javascript",
-                "packages": {},
-                "requests": {}
-              }
-            }
-          ],
-          "protocolProfileBehavior": {
-            "disableBodyPruning": true
-          },
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{access_token}}",
-                "type": "text"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"organisationId\": \"75f95560c1d883ee7628993da5adf725a5d97a13929fd4f477be0faf5020ca94\",\n  \"fundingId\": \"GRANT-2025-001\",\n  \"activityId\": \"PROJ-AB\",\n  \"activityTitle\": \"Project AB\",\n  \"expectedTotalAmount\": 200000,\n  \"currency\": \"USD\",\n  \"milestones\": [\n    {\n      \"label\": \"Milestone AB\",\n      \"expectedCost\": 50000,\n      \"currency\": \"USD\",\n      \"dueDate\": \"2025-06-30\"\n    }\n  ]\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            },
-            "url": {
-              "raw": "{{base_url}}/api/v1/spending/projects/{{dummyProject}}",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "api",
-                "v1",
-                "spending",
-                "projects",
-                "{{dummyProject}}"
-              ]
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "POST Create Spending Event",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "exec": [
-                  "// store in dummyTemplateId environment variable",
-                  "pm.test(\"Template ID is stored in environment variable\", function () {",
-                  "    var jsonData = pm.response.json();",
-                  "    pm.environment.set(\"dummySpendingEvent\", jsonData.eventId);",
-                  "});"
-                ],
-                "type": "text/javascript",
-                "packages": {},
-                "requests": {}
-              }
-            }
-          ],
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{access_token}}",
-                "type": "text"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"organisationId\": \"75f95560c1d883ee7628993da5adf725a5d97a13929fd4f477be0faf5020ca94\",\n  \"eventType\": \"FUNDING\",\n  \"fundingId\": \"GRANT-2025-003\",\n  \"fundingHash\": \"18939000123\",\n  \"fundingEntity\": \"Test entity\",\n  \"currency\": \"USD\",\n  \"allocations\": [\n    {\n        \"projectId\": \"GRANT-2025-001\",\n        \"fundingId\": \"FundingID\",\n        \"projectTitle\": \"projectTitle\",\n        \"milestones\": [\n            {\n                \"milestoneId\": \"milestone1\",\n                \"allocatedAmount\": 50\n            }\n        ]\n    }\n  ]\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            },
-            "url": {
-              "raw": "{{base_url}}/api/v1/funding/events",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "api",
-                "v1",
-                "funding",
-                "events"
-              ]
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "GET all spending events",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "exec": [
-                  ""
-                ],
-                "type": "text/javascript",
-                "packages": {},
-                "requests": {}
-              }
-            }
-          ],
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{access_token}}",
-                "type": "text"
-              }
-            ],
-            "url": {
-              "raw": "{{base_url}}/api/v1/spending/projects/{{dummyProject}}/events",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "api",
-                "v1",
-                "spending",
-                "projects",
-                "{{dummyProject}}",
-                "events"
-              ]
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "GET spending event",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "exec": [
-                  ""
-                ],
-                "type": "text/javascript",
-                "packages": {},
-                "requests": {}
-              }
-            }
-          ],
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{access_token}}",
-                "type": "text"
-              }
-            ],
-            "url": {
-              "raw": "{{base_url}}/api/v1/spending/projects/{{dummyProject}}/events/{{dummySpendingEvent}}",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "api",
-                "v1",
-                "spending",
-                "projects",
-                "{{dummyProject}}",
-                "events",
-                "{{dummySpendingEvent}}"
-              ]
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "POST publish spending event",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "exec": [
-                  ""
-                ],
-                "type": "text/javascript",
-                "packages": {},
-                "requests": {}
-              }
-            }
-          ],
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{access_token}}",
-                "type": "text"
-              }
-            ],
-            "url": {
-              "raw": "{{base_url}}/api/v1/spending/projects/{{dummyProject}}/events/{{dummySpendingEvent}}/publish",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "api",
-                "v1",
-                "spending",
-                "projects",
-                "{{dummyProject}}",
-                "events",
-                "{{dummySpendingEvent}}",
-                "publish"
               ]
             }
           },

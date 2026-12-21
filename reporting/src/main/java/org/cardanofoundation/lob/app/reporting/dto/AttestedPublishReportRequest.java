@@ -19,10 +19,12 @@ import io.swagger.v3.oas.annotations.media.Schema;
 public class AttestedPublishReportRequest extends ReportIdRequest {
 
     @NotBlank
-    @Schema(description = "Publishing set returned by the prepare call", required = true)
+    @Schema(description = "Publishing set returned by the prepare call",
+            example = "538318d0-31fd-4f63-9cf3-9011dd87ea6b", required = true)
     private String publishingSetId;
 
     @NotBlank
-    @Schema(description = "KERI ceremony (target PUBLISHING_SET/<publishingSetId>) that reached ATTEST_ANCHORED", required = true)
+    @Schema(description = "KERI ceremony (target PUBLISHING_SET/<publishingSetId>) that reached ATTEST_ANCHORED",
+            example = "20c1d252-7b1b-415e-92ee-47e6e1de2b30", required = true)
     private String attestationCeremonyId;
 }
