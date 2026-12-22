@@ -95,11 +95,13 @@ jobs:
 
       - name: Create .env file
         working-directory: playwright
+        env:
+          MANAGER_PASSWORD: ${{ secrets.PLAYWRIGHT_PASSWORD }}
         run: |
           echo "API_URL=http://localhost:9000/api/v1" >> .env
           echo "LOGIN_URL=http://localhost:8080" >> .env
           echo "MANAGER_USER=manager" >> .env
-          echo "MANAGER_PASSWORD=${{ secrets.PLAYWRIGHT_PASSWORD }}" >> .env
+          echo "MANAGER_PASSWORD=${MANAGER_PASSWORD}" >> .env
           echo "API_LOG_REQUEST=false" >> .env
           echo "ORGANIZATION_ID=75f95560c1d883ee7628993da5adf725a5d97a13929fd4f477be0faf5020ca94" >> .env
           echo "CI=true" >> .env
@@ -165,7 +167,7 @@ jobs:
 
       - name: Deploy Test Report to GitHub Pages
         if: always()
-        uses: peaceiris/actions-gh-pages@v3
+        uses: peaceiris/actions-gh-pages@373f7f263a76c20808c831209c920827a82a2847
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           publish_dir: ./allure-report
