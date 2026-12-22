@@ -8,12 +8,12 @@ plugins {
     id("io.spring.dependency-management") version "1.1.7"
     id("io.github.ben-manes.versions") version "0.67.0"
     id("info.solidsoft.pitest") version "1.19.0"
-    id("com.diffplug.spotless") version "8.12.0"
+    id("com.diffplug.spotless") version "7.2.1"
     id("maven-publish")
     id("jacoco")
     id("org.sonarqube") version "7.6.0.18749"
     id("org.cyclonedx.bom") version "3.6.1"
-    id("org.jreleaser") version "1.19.0"
+    id("org.jreleaser") version "1.27.0"
 }
 
 jreleaser {
