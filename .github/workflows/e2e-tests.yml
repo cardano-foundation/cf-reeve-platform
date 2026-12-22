@@ -43,7 +43,7 @@ jobs:
           node-version: 18
 
       - name: Install Newman (Postman CLI)
-        run: npm install -g newman
+        run: npm install -g newman@6.2.3 --ignore-scripts
       - name: Run Postman Collection with Environment
         run: |
           newman run postman/Reeve_Integration.postman_collection.json \
@@ -90,8 +90,8 @@ jobs:
       - name: Install Playwright and Allure report dependencies
         working-directory: playwright
         run: |
-          npm ci
-          npm install -g allure-commandline
+          npm ci --ignore-scripts
+          npm install -g allure-commandline@2.46.2 --ignore-scripts
 
       - name: Create .env file
         working-directory: playwright
@@ -116,7 +116,7 @@ jobs:
 
       - name: Retry failed Playwright e2e tests
         working-directory: playwright
-        run: npx bddgen && npx playwright test --project='api-tests' --last-failed
+        run: ./node_modules/.bin/bddgen && ./node_modules/.bin/playwright test --project='api-tests' --last-failed
         continue-on-error: true
 
       - name: Save retry test results
@@ -160,7 +160,7 @@ jobs:
       - name: Generate New Test Report
         if: always()
         run: |
-          npm install -g allure-commandline
+          npm install -g allure-commandline@2.46.2 --ignore-scripts
           allure generate playwright/allure-results --clean -o allure-report
 
       - name: Deploy Test Report to GitHub Pages
