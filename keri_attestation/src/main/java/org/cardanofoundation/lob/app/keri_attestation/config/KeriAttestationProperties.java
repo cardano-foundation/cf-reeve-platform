@@ -20,15 +20,8 @@ public record KeriAttestationProperties(
         @DefaultValue("PT24H") Duration freezeMaxAge,
         @DefaultValue("PT3M") Duration remotesignTimeout,
         @DefaultValue("PT1.5S") Duration notificationPollInterval,
-        /** Unused. AUTH_BEGIN completes the moment the tx is submitted and no longer waits for a
-         *  confirmation depth. Kept in the binding so existing configuration still loads. */
-        @DefaultValue("3") int authBeginConfirmations,
         Limits limits,
-        /** Unused: the poll cadence of the removed confirmation wait. See
-         *  {@link #authBeginConfirmations()}. */
-        @DefaultValue("PT15S") Duration authBeginPollInterval,
-        /** Unlike the two AUTH_BEGIN properties above, this one is read: it is
-         *  {@code CeremonyCleanupJob}'s stale-step budget for a ceremony stuck at
+        /** {@code CeremonyCleanupJob}'s stale-step budget for a ceremony stuck at
          *  {@code AUTH_BEGIN_SUBMITTED}, e.g. after a crash between submitting the tx and completing
          *  the step. */
         @DefaultValue("PT30M") Duration authBeginRollbackWindow,
@@ -38,19 +31,15 @@ public record KeriAttestationProperties(
          *  for CREDENTIAL_REQUESTED/ATTEST_REQUESTED, {@link #authBeginRollbackWindow()} for
          *  AUTH_BEGIN_SUBMITTED) before {@code CeremonyCleanupJob}'s stale-step sweep fails a
          *  ceremony stuck in that state with {@code KERI_STEP_TIMED_OUT}. */
-        @DefaultValue("PT2M") Duration stepTimeoutGrace,
-        Executor executor) {
+        @DefaultValue("PT2M") Duration stepTimeoutGrace) {
 
     // Spring's ValueObjectBinder only instantiates a nested record when at least one of its own
     // properties is present in a property source, so @DefaultValue alone does not construct `limits`
-    // or `executor` when their whole section is absent. Normalise here so callers always see the
-    // documented defaults rather than null.
+    // when its whole section is absent. Normalise here so callers always see the documented
+    // defaults rather than null.
     public KeriAttestationProperties {
         if (limits == null) {
             limits = new Limits(3, Duration.parse("PT10S"));
-        }
-        if (executor == null) {
-            executor = new Executor(4, 2);
         }
     }
 
@@ -78,15 +67,5 @@ public record KeriAttestationProperties(
     public record Limits(
             @DefaultValue("3") int maxActiveCeremoniesPerUser,
             @DefaultValue("PT10S") Duration stepCooldown) {
-    }
-
-    /**
-     * Unused. The wallet-interaction flow — credential presentation, ATTEST, AUTH_BEGIN — runs on the
-     * request thread, so there is no background executor left for these pool sizes to configure. Kept
-     * in the binding so existing configuration still loads.
-     */
-    public record Executor(
-            @DefaultValue("4") int walletPoolSize,
-            @DefaultValue("2") int confirmationPoolSize) {
     }
 }

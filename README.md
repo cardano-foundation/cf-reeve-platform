@@ -113,12 +113,12 @@ Build the application without Kafka support with `KAFKA_ENABLED=false ./gradlew 
 ### OAuth2 resource server
 The backend uses Spring Boot's OAuth2 resource-server configuration. Docker Compose provides local defaults for:
 
-- `OAUTH2_ISSUER_URI` (`http://localhost:8080/realms/reeve-master`)
-- `OAUTH2_JWK_SET_URI` (the Keycloak URL reachable from the backend container)
-- `OAUTH2_AUDIENCE` (`reeve-api`)
-- `OAUTH2_AUTHORITIES_CLAIM_NAME` (`roles`)
-- `OAUTH2_AUTHORITY_PREFIX` (`ROLE_`)
-- `OAUTH2_PRINCIPAL_CLAIM_NAME` (`preferred_username`)
+- `SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI` (`http://localhost:8080/realms/reeve-master`)
+- `SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI` (the Keycloak URL reachable from the backend container)
+- `SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_AUDIENCES` (`reeve-api`)
+- `SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_AUTHORITIES_CLAIM_NAME` (`roles`)
+- `SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_AUTHORITY_PREFIX` (`ROLE_`)
+- `SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_PRINCIPAL_CLAIM_NAME` (`preferred_username`)
 
 Override these variables when using a different OpenID Connect provider or externally hosted realm. The local realm emits the `reeve-api` audience and a flat `roles` claim so Spring Boot can perform issuer, audience, and authority validation without a custom JWT decoder.
 
