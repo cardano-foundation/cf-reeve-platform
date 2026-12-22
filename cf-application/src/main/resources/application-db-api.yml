@@ -1,0 +1,13 @@
+# Database topology profile: this process owns the API-side schema.
+# Requires the cf-reeve-db-migrations clone to be checked out under
+# cf-application/src/main/resources/db/migration/postgresql/cf-reeve-db-migrations
+spring:
+  flyway:
+    locations:
+      - classpath:db/migration/{vendor}/common
+      - classpath:db/migration/{vendor}/api
+      - classpath:db/migration/{vendor}/cf-reeve-db-migrations/common/api
+      - classpath:db/migration/{vendor}/cf-reeve-db-migrations/prod/common
+      - classpath:db/migration/{vendor}/cf-reeve-db-migrations/prod/api
+      - classpath:db/migration/{vendor}/cf-reeve-db-migrations/dev/common
+      - classpath:db/migration/{vendor}/cf-reeve-db-migrations/dev/api
