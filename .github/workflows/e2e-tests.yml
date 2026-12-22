@@ -3,11 +3,6 @@ name: e2e Tests
 on:
   pull_request:
 
-permissions:
-  contents: write
-  pages: write
-  id-token: write
-
 env:
   REEVE_DB_MIGRATIONS_REPO: cardano-foundation/cf-reeve-db-migrations
   REEVE_DB_MIGRATIONS_REF: main
@@ -15,6 +10,8 @@ env:
 
 jobs:
   postman:
+    permissions:
+      contents: read
     runs-on: ubuntu-latest
     env:
       # Every docker compose command in this job resolves the required config-encryption keys.
@@ -57,6 +54,9 @@ jobs:
         run: docker compose down -v
 
   playwright:
+    permissions:
+      contents: write
+      pull-requests: write
     runs-on: ubuntu-latest
     env:
       # Every docker compose command in this job resolves the required config-encryption keys.
