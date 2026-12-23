@@ -1,1 +1,1 @@
-[]
+[{"values":["linux"],"name":"os_platform"},{"values":["7.0.0-1024-azure"],"name":"os_release"},{"values":["#25-Ubuntu SMP PREEMPT Wed Dec  2 14:21:04 UTC 2026"],"name":"os_version"},{"values":["v24.24.0"],"name":"node_version"}]
