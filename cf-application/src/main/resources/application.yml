@@ -298,40 +298,26 @@ lob:
       # the blockchain-publisher KERI identifier uses above. Override per-deployment via the env var.
       bran: ${LOB_KERI_ATTESTATION_KERIA_BRAN:0A98gEaYge5XlagRM9okY}
     identifier-name: ${LOB_KERI_ATTESTATION_IDENTIFIER_NAME:reeve-attestation}
-    credential-policy:
-      # Only schema-base-url is still read here; the deprecated schema-saids / trusted-root-aids are
-      # superseded by credential-schemas below.
-      schema-base-url: ${LOB_KERI_ATTESTATION_SCHEMA_BASE_URL:https://cred-issuance.dev.ecosyseng.cf-deployments.org/oobi}
-    # Which credential schemas this deployment accepts, and who may issue them. Adding one is a
-    # configuration change, not a code change. CredentialSchemaRegistry VALIDATES THIS AT STARTUP and
-    # refuses to boot on a problem, so a deployment cannot come up looking healthy while trusting anyone.
-    #
-    #   trust-model: CHAINED    -> the issuance chain must terminate at one of trusted-roots (vLEI shape)
-    #   trust-model: STANDALONE -> the credential's own issuer must be one of trusted-issuers
-    #
-    # Foundation Employee is configured and live: its issuer AID and OOBI are known, so the entry
-    # ships active. The OOBI is what lets the agent ask that issuer's registry whether a credential is
-    # still issued — configuring the AID without it would leave every verification unable to answer,
-    # and failing closed.
-    #
-    # vLEI is left commented out because its GLEIF root AID is deployment-specific and has no safe
-    # default. Uncommenting it with a blank trusted-roots would REFUSE TO START, on purpose: a schema
-    # with no trust anchors reads as "trust anyone".
-    credential-schemas:
-      - said: ${LOB_KERI_ATTESTATION_EMPLOYEE_SCHEMA_SAID:EL9oOWU_7zQn_rD--Xsgi3giCWnFDaNvFMUGTOZx1ARO}
-        name: "Foundation Employee"
-        trust-model: STANDALONE
-        trusted-roots: []
-        trusted-issuers:
-          - ${LOB_KERI_ATTESTATION_EMPLOYEE_ISSUER_AID:EOcGYMIaKnF4_cpkcWhZVzoHcS0EauVQeWdSipHAfTrd}
-        oobis: ${LOB_KERI_ATTESTATION_EMPLOYEE_OOBIS:https://keria-ext.dev.ecosyseng.cf-deployments.org/oobi/EOcGYMIaKnF4_cpkcWhZVzoHcS0EauVQeWdSipHAfTrd/agent/EFrACXBZnest_9ldYyGcnKdele6tW50Xot6JEzvslUAU}
-    # - said: ${LOB_KERI_ATTESTATION_VLEI_SCHEMA_SAID:EBfdlu8R27Fbx-ehrqwImnK-8Cm79sqbAQ4MmvEAYqao}
-    #   name: "vLEI Legal Entity"
-    #   trust-model: CHAINED
-    #   trusted-roots:
-    #     - ${LOB_KERI_ATTESTATION_VLEI_GLEIF_ROOT_AID:}
-    #   trusted-issuers: []
-    #   oobis: ${LOB_KERI_ATTESTATION_VLEI_OOBIS:}
+    # Optional credential verification configuration (disabled for the local KERIA-only deployment).
+    # credential-policy:
+    #   schema-base-url: ${LOB_KERI_ATTESTATION_SCHEMA_BASE_URL:}
+    # credential-schemas:
+    #   - said: ${LOB_KERI_ATTESTATION_EMPLOYEE_SCHEMA_SAID:}
+    #     name: "Foundation Employee"
+    #     trust-model: STANDALONE
+    #     trusted-roots: []
+    #     trusted-issuers:
+    #       - ${LOB_KERI_ATTESTATION_EMPLOYEE_ISSUER_AID:}
+    #     oobis: ${LOB_KERI_ATTESTATION_EMPLOYEE_OOBIS:}
+    #   - said: ${LOB_KERI_ATTESTATION_VLEI_SCHEMA_SAID:}
+    #     name: "vLEI Legal Entity"
+    #     trust-model: CHAINED
+    #     trusted-roots:
+    #       - ${LOB_KERI_ATTESTATION_VLEI_GLEIF_ROOT_AID:}
+    #     trusted-issuers: []
+    #     oobis: ${LOB_KERI_ATTESTATION_VLEI_OOBIS:}
+    # CHAINED uses trusted-roots; STANDALONE uses trusted-issuers.
+    credential-schemas: []
   transaction:
     ipfs:
       enabled: ${LOB_TRANSACTION_IPFS_ENABLED:false}

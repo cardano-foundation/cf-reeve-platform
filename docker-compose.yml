@@ -72,6 +72,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      keria:
+        condition: service_healthy
     scale: ${PUBLISHER_REPLICAS:-1}
     read_only: true
     tmpfs:
@@ -148,6 +150,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      keria:
+        condition: service_healthy
     scale: ${API_REPLICAS:-1}
     read_only: true
     tmpfs:
@@ -184,18 +188,10 @@ services:
       LOB_BLOCKCHAIN_PUBLISHER_ENABLED: false
       LOB_NETSUITE_ENABLED: false
       LOB_KERI_ATTESTATION_ENABLED: true
-      LOB_KERI_ATTESTATION_KERIA_URL: ${LOB_KERI_ATTESTATION_KERIA_URL:-https://keria.dev.ecosyseng.cf-deployments.org}
-      LOB_KERI_ATTESTATION_KERIA_BOOTURL: ${LOB_KERI_ATTESTATION_KERIA_BOOTURL:-https://keria-boot.dev.ecosyseng.cf-deployments.org}
+      LOB_KERI_ATTESTATION_KERIA_URL: ${LOB_KERI_ATTESTATION_KERIA_URL:-http://keria:3901}
+      LOB_KERI_ATTESTATION_KERIA_BOOTURL: ${LOB_KERI_ATTESTATION_KERIA_BOOTURL:-http://keria:3903}
       LOB_KERI_ATTESTATION_KERIA_BRAN: ${LOB_KERI_ATTESTATION_KERIA_BRAN:-0A98gEaYge5XlagRM9okY}
       LOB_KERI_ATTESTATION_IDENTIFIER_NAME: ${LOB_KERI_ATTESTATION_IDENTIFIER_NAME:-reeve-attestation}
-      LOB_KERI_ATTESTATION_SCHEMA_BASE_URL: ${LOB_KERI_ATTESTATION_SCHEMA_BASE_URL:-https://cred-issuance.dev.ecosyseng.cf-deployments.org/oobi}
-      # Accepted credential schemas and their trust anchors. Foundation Employee is configured live —
-      # its issuer AID and the OOBI that lets the agent reach that issuer's registry. Without the OOBI
-      # the agent cannot ask whether a credential is still issued, and verification fails closed.
-      # Only read when LOB_KERI_ATTESTATION_ENABLED=true.
-      LOB_KERI_ATTESTATION_EMPLOYEE_SCHEMA_SAID: ${LOB_KERI_ATTESTATION_EMPLOYEE_SCHEMA_SAID:-EL9oOWU_7zQn_rD--Xsgi3giCWnFDaNvFMUGTOZx1ARO}
-      LOB_KERI_ATTESTATION_EMPLOYEE_ISSUER_AID: ${LOB_KERI_ATTESTATION_EMPLOYEE_ISSUER_AID:-EOcGYMIaKnF4_cpkcWhZVzoHcS0EauVQeWdSipHAfTrd}
-      LOB_KERI_ATTESTATION_EMPLOYEE_OOBIS: ${LOB_KERI_ATTESTATION_EMPLOYEE_OOBIS:-https://keria-ext.dev.ecosyseng.cf-deployments.org/oobi/EOcGYMIaKnF4_cpkcWhZVzoHcS0EauVQeWdSipHAfTrd/agent/EFrACXBZnest_9ldYyGcnKdele6tW50Xot6JEzvslUAU}
       LOB_BLOCKCHAIN_PUBLISHER_IPFS_BLOCKFROST_ENABLED: ${LOB_BLOCKCHAIN_PUBLISHER_IPFS_BLOCKFROST_ENABLED:-true}
       LOB_BLOCKCHAIN_PUBLISHER_IPFS_BLOCKFROST_PROJECT_ID: ${LOB_BLOCKCHAIN_PUBLISHER_IPFS_BLOCKFROST_PROJECT_ID:-ipfsJrP4wskyTOLTnqZ9Bd8lslYv0tuy17bX}
       LOB_DOCUMENT_VAULT_ENABLED: true
@@ -494,13 +490,14 @@ services:
         max-size: "200k"
         max-file: "100"
   keria:
-    image: ${KERIA_IMAGE:-weboftrust/keria}:${KERIA_IMAGE_TAG:-0.2.0-dev6}
+    image: ${KERIA_IMAGE:-weboftrust/keria}:${KERIA_IMAGE_TAG:-0.4.1}
     restart: unless-stopped
     environment:
       KERI_AGENT_CORS: 1
       <<: *python-env
     volumes:
       - ./keri-config/keria.json:/keria/config/keri/cf/keria.json
+      - keria-data:/usr/local/var/keri
     command: start --config-dir /keria/config --config-file keria.json --name agent  # Adjusted command line
     healthcheck:
       test: wget --spider http://keria:3902/spec.yaml
@@ -530,6 +527,7 @@ services:
       - lob
 
 volumes:
+  keria-data:
   postgres-data:
   keycloak-providers:
   yaci-data:

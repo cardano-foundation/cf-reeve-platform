@@ -4,6 +4,10 @@
         "dt": "2023-12-01T10:05:25.062609+00:00",
         "curls": ["http://keria:3902/"]
     },
+    "agent": {
+        "dt": "2023-12-01T10:05:25.062609+00:00",
+        "curls": ["http://keria:3902/"]
+    },
     "iurls": [
         "http://witness-demo:5642/oobi/BBilc4-L3tFUnfM_wJr4S4OJanAv_VmF_dJNN6vkf2Ha/controller",
         "http://witness-demo:5643/oobi/BLskRTInXnMxWaGqcpSyMgo0nYbalW99cGZESrz3zapM/controller",
