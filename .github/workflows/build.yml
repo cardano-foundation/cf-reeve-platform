@@ -80,11 +80,14 @@ jobs:
 
       - name: Decode GPG Key
         if: steps.cf-gha-baseline.outputs.TRIGGERING_REF == 'tag'
+        env:
+          MAVEN_CENTRAL_GPG_KEY_BASE64: ${{ secrets.MAVEN_CENTRAL_GPG_KEY_BASE64 }}
+          MAVEN_CENTRAL_GPG_PASSPHRASE: ${{ secrets.MAVEN_CENTRAL_GPG_PASSPHRASE }}
         run: |
           mkdir -p ~/.gradle/
-          echo "${{ secrets.MAVEN_CENTRAL_GPG_KEY_BASE64 }}" > ~/.gradle/secring.gpg.b64
+          echo "$MAVEN_CENTRAL_GPG_KEY_BASE64" > ~/.gradle/secring.gpg.b64
           base64 -d ~/.gradle/secring.gpg.b64 > ~/.gradle/secring.gpg
-          echo "${{ secrets.MAVEN_CENTRAL_GPG_PASSPHRASE }}" | gpg --batch --yes --passphrase-fd 0 --import ~/.gradle/secring.gpg
+          echo "$MAVEN_CENTRAL_GPG_PASSPHRASE" | gpg --batch --yes --passphrase-fd 0 --import ~/.gradle/secring.gpg
           gpg --keyserver hkps://keys.openpgp.org --send-key BEFB6B63A980310BB92A65365E362818AF79A015
 
       - name: Gradle publish
